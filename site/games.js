@@ -1,88 +1,198 @@
-// Five games, virtual points only.
-class GameHost {
-constructor(onChange){ this.onChange=onChange; }
-setState(u){ Object.assign(this.state, typeof u==='function'?u(this.state):u); this.persist(); this.onChange(this.state); }
-state = { open:false, note:'', view:'', pts:1000, stake:50, diff:1, sound:false, hud:'', msg:'', hist:{ascent:[],snake:[],merge:[],breaker:[],memory:[]}, best:{ascent:0,snake:0,merge:0,breaker:0,memory:0}, phase:'ready' };
-G = {};
-setCv = (el)=>{ if(el){ this.cv=el; this.cx=el.getContext('2d'); } };
-setPad = (el)=>{ this.pad=el; };
-mount(){ try{ const s=JSON.parse(localStorage.getItem('airdrop-games')||'null'); if(s) this.setState({pts:s.pts,best:Object.assign({},this.state.best,s.best),hist:Object.assign({},this.state.hist,s.hist)}); }catch(e){}
- const loop=(t)=>{ this.raf=requestAnimationFrame(loop); const v=this.state.view; if(v&&this.cx){ this['tick_'+v](t); this['draw_'+v](t); } }; this.raf=requestAnimationFrame(loop); }
-unmount(){ cancelAnimationFrame(this.raf); }
-persist(){ try{ localStorage.setItem('airdrop-games',JSON.stringify({pts:this.state.pts,best:this.state.best,hist:this.state.hist})); }catch(e){} }
-ui(o){ for(const k in o){ if(this.state[k]!==o[k]){ this.setState(o); return; } } }
-beep(f){ if(!this.state.sound) return; try{ this.ac=this.ac||new (window.AudioContext||window.webkitAudioContext)(); const o=this.ac.createOscillator(), g=this.ac.createGain(); o.frequency.value=f; g.gain.value=.05; o.connect(g); g.connect(this.ac.destination); o.start(); o.stop(this.ac.currentTime+.08);}catch(e){} }
-record(game,text,score){ this.setState(s=>({ hist:Object.assign({},s.hist,{[game]:[text].concat(s.hist[game]).slice(0,8)}), best:Object.assign({},s.best,{[game]:Math.max(s.best[game],score)}) })); }
-openGame(v){ this['new_'+v](); this.setState({view:v,msg:this.INTRO[v],phase:'ready'}); setTimeout(()=>{ if(this.pad) this.pad.focus({preventScroll:true}); },60); }
-INTRO={ ascent:'Choose your points, then launch. Secure them before the climb ends.', snake:'Press Start. Steer with the arrow keys, swipe, or the direction pad.', merge:'Slide the tiles with the arrow keys or by swiping. Matching values combine.', breaker:'Press Start. Move the paddle with your pointer, finger or arrow keys.', memory:'Turn over two cards at a time and find all eight pairs.' };
-bg(){ const c=this.cx; c.fillStyle='#030a33'; c.fillRect(0,0,640,400); c.strokeStyle='rgba(90,130,255,.12)'; c.lineWidth=1; for(let x=0;x<=640;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,400);c.stroke();} for(let y=0;y<=400;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(640,y);c.stroke();} }
-text(s,x,y,size,col,w){ const c=this.cx; c.fillStyle=col||'#fff'; c.font=(w||700)+' '+size+'px Sora, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(s,x,y); }
-rr(x,y,w,h,r,fill){ const c=this.cx; c.fillStyle=fill; c.beginPath(); if(c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); c.fill(); }
-dot(x,y,r,fill,glow){ const c=this.cx; c.save(); c.shadowColor=fill; c.shadowBlur=glow||0; c.fillStyle=fill; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); c.restore(); }
-overlay(a,b){ this.rr(150,150,340,100,14,'rgba(8,18,80,.94)'); this.text(a,320,184,26); this.text(b,320,220,13,'#b9c2e8',500); }
-/* ascent */
-new_ascent(){ this.G.a={mode:'idle',m:1,t0:0,crash:0,won:0}; }
-act_ascent(){ const a=this.G.a; if(a.mode==='fly'){ if(!a.won){ a.won=Math.round(a.stake*a.m); this.setState(s=>({pts:s.pts+a.won,msg:'Secured at '+a.m.toFixed(2)+'×. '+a.won+' points returned.',phase:'secured'})); this.beep(880);} return; }
- if(this.state.pts<this.state.stake){ this.setState({msg:'Not enough points for this stake. Choose a smaller stake or reset your practice points.'}); return; }
- const r=Math.random(); a.crash=r<.03?1:Math.min(50,.97/(1-r)); a.stake=this.state.stake; a.mode='fly'; a.m=1; a.won=0; a.t0=performance.now(); this.beep(520); this.setState(s=>({pts:s.pts-a.stake,phase:'run',msg:'Climbing. Secure your points before it ends.'})); }
-tick_ascent(){ const a=this.G.a; if(a.mode!=='fly') return; a.m=Math.exp((performance.now()-a.t0)*0.00018); if(a.m>=a.crash){ a.m=a.crash; a.mode='end'; const line=a.crash.toFixed(2)+'× · '+(a.won?'+'+(a.won-a.stake):'−'+a.stake); this.record('ascent',line,a.won); this.setState({phase:'ready',msg:a.won?'Round complete at '+a.crash.toFixed(2)+'×. You secured '+a.won+' points.':'The climb ended at '+a.crash.toFixed(2)+'×. '+a.stake+' points were not secured.'}); this.beep(a.won?660:160); } }
-draw_ascent(){ const a=this.G.a,c=this.cx; this.bg(); const p=Math.min(1,Math.log(a.m)/Math.log(8)), x=40+520*Math.max(p,a.mode==='idle'?0:.02), y=360-290*p*p-20*p;
- const gr=c.createLinearGradient(0,60,0,370); gr.addColorStop(0,'rgba(82,113,255,.55)'); gr.addColorStop(1,'rgba(82,113,255,0)'); c.fillStyle=gr; c.beginPath(); c.moveTo(40,360); c.quadraticCurveTo(40+(x-40)*.6,360,x,y); c.lineTo(x,360); c.fill();
- c.strokeStyle=a.mode==='end'&&!a.won?'#ff6b8a':'#8fe3ff'; c.lineWidth=5; c.beginPath(); c.moveTo(40,360); c.quadraticCurveTo(40+(x-40)*.6,360,x,y); c.stroke();
- c.save(); c.translate(x,y); c.rotate(-p*.9); c.fillStyle='#fff'; c.beginPath(); c.moveTo(-20,-9); c.lineTo(8,-9); c.quadraticCurveTo(26,0,8,9); c.lineTo(-20,9); c.lineTo(-12,0); c.fill(); this.dot(6,0,4,'#5271ff'); if(a.mode==='fly') this.dot(-24-Math.random()*6,0,6,'#e3b455',14); c.restore();
- this.text(a.m.toFixed(2)+'×',320,120,68,a.mode==='end'&&!a.won?'#ff9db1':'#fff'); this.text(a.mode==='idle'?'READY FOR LAUNCH':a.mode==='fly'?(a.won?'POINTS SECURED':'CLIMBING'):'ROUND COMPLETE',320,172,13,'#b9c2e8',600); }
-/* snake */
-new_snake(){ this.G.s={b:[[4,5],[3,5],[2,5]],d:[1,0],q:[],c:[10,5],score:0,mode:'ready',last:0}; }
-act_snake(){ const s=this.G.s; if(s.mode==='over') this.new_snake(); const n=this.G.s; n.mode='run'; this.setState({phase:'run',msg:'Collect the point coins and avoid the walls.'}); }
-pause_snake(){ const s=this.G.s; if(s.mode==='run'){s.mode='pause';this.setState({phase:'ready',msg:'Paused. Press Start to continue.'});} }
-dir_snake(x,y){ const s=this.G.s, last=s.q.length?s.q[s.q.length-1]:s.d; if(last[0]+x===0&&last[1]+y===0) return; if(s.q.length<3) s.q.push([x,y]); }
-tick_snake(t){ const s=this.G.s; if(s.mode!=='run'||t-s.last<[180,125,85][this.state.diff]) return; s.last=t; if(s.q.length) s.d=s.q.shift(); const h=[s.b[0][0]+s.d[0],s.b[0][1]+s.d[1]]; const eat=h[0]===s.c[0]&&h[1]===s.c[1];
- const body=eat?s.b:s.b.slice(0,-1); if(h[0]<0||h[1]<0||h[0]>15||h[1]>9||body.some(p=>p[0]===h[0]&&p[1]===h[1])){ s.mode='over'; this.record('snake',s.score+' points',s.score); this.setState(st=>({phase:'ready',msg:'Game over. You scored '+s.score+' points.'})); this.beep(150); return; }
- s.b.unshift(h); if(eat){ s.score+=10*(this.state.diff+1); this.beep(760); let f; do{ f=[Math.random()*16|0,Math.random()*10|0]; }while(s.b.some(p=>p[0]===f[0]&&p[1]===f[1])); s.c=f; this.ui({hud:'Score '+s.score}); } else s.b.pop(); }
-draw_snake(t){ const s=this.G.s; this.bg(); const r=13+Math.sin(t/200)*2; this.dot(s.c[0]*40+20,s.c[1]*40+20,r,'#e3b455',18); this.dot(s.c[0]*40+20,s.c[1]*40+20,r*.55,'#ffe7ae');
- s.b.forEach((p,i)=>this.rr(p[0]*40+3,p[1]*40+3,34,34,10,i?'hsl('+(168+i*4)+',70%,'+Math.max(34,60-i*2)+'%)':'#bff4ff')); const h=s.b[0]; this.dot(h[0]*40+20+s.d[0]*7,h[1]*40+20+s.d[1]*7,4,'#030a33');
- if(s.mode==='ready') this.overlay('COIN SNAKE','Press Start to play'); if(s.mode==='pause') this.overlay('PAUSED','Press Start to continue'); if(s.mode==='over') this.overlay('GAME OVER','Score '+s.score+' · Start to play again'); }
-/* merge */
-new_merge(){ const m={g:Array(16).fill(0),score:0,prev:null,mode:'run'}; this.G.m=m; this.add_tile(); this.add_tile(); }
-add_tile(){ const g=this.G.m.g, e=[]; g.forEach((v,i)=>v||e.push(i)); if(e.length) g[e[Math.random()*e.length|0]]=Math.random()<.9?2:4; }
-act_merge(){ const m=this.G.m; if(m.score) this.record('merge',m.score+' points',m.score); this.new_merge(); this.setState({msg:'New game started.',hud:'Score 0'}); }
-pause_merge(){ const m=this.G.m; if(m.prev){ m.g=m.prev.g; m.score=m.prev.score; m.prev=null; m.mode='run'; this.setState({hud:'Score '+m.score,msg:'Last move undone.'}); } }
-dir_merge(dx,dy){ const m=this.G.m; if(m.mode!=='run') return; const before=m.g.slice(), sc=m.score;
- for(let i=0;i<4;i++){ const idx=[0,1,2,3].map(j=>dx? i*4+(dx<0?j:3-j) : (dy<0?j:3-j)*4+i); const v=idx.map(k=>m.g[k]).filter(Boolean); const o=[]; for(let k=0;k<v.length;k++){ if(v[k]===v[k+1]){ o.push(v[k]*2); m.score+=v[k]*2; k++; } else o.push(v[k]); } idx.forEach((k,j)=>m.g[k]=o[j]||0); }
- if(m.g.every((v,i)=>v===before[i])) return; m.prev={g:before,score:sc}; this.add_tile(); this.beep(m.score>sc?640:420); this.setState({hud:'Score '+m.score});
- const stuck=m.g.every((v,i)=>v&&!(i%4<3&&m.g[i+1]===v)&&!(i<12&&m.g[i+4]===v)); if(stuck){ m.mode='over'; this.record('merge',m.score+' points',m.score); this.setState({msg:'No moves left. Final score '+m.score+'.'}); } }
-tick_merge(){}
-draw_merge(){ const m=this.G.m; this.bg(); const col={2:'#26348a',4:'#2f43ad',8:'#4058d6',16:'#5271ff',32:'#6a55e8',64:'#8a4ee0',128:'#b64fc8',256:'#d0568f',512:'#e07a5f',1024:'#e3b455'};
- this.rr(128,8,384,384,16,'#0a1456'); m.g.forEach((v,i)=>{ const x=138+(i%4)*93, y=18+(i/4|0)*93; this.rr(x,y,85,85,12,v?(col[v]||'#f0c96a'):'#101d68'); if(v) this.text(v,x+42,y+44,v>999?24:30); });
- if(m.mode==='over') this.overlay('NO MOVES LEFT','Score '+m.score+' · New game to retry'); }
-/* breaker */
-new_breaker(){ this.G.b={px:320,x:320,y:356,vx:0,vy:0,score:0,lives:3,level:1,mode:'ready',keys:0}; this.bricks(); }
-bricks(){ const a=[]; for(let r=0;r<5;r++) for(let c=0;c<8;c++) a.push({x:24+c*74.5,y:36+r*26,r:r,on:true}); this.G.b.br=a; }
-act_breaker(){ let b=this.G.b; if(b.mode==='over'){ this.new_breaker(); b=this.G.b; } if(b.mode==='ready'){ const sp=5+b.level*.7; b.vx=sp*(Math.random()<.5?-.55:.55); b.vy=-sp*.83; } b.mode='run'; this.setState({phase:'run',msg:'Keep the ball in play.',hud:'Score '+b.score+' · Lives '+b.lives}); }
-pause_breaker(){ const b=this.G.b; if(b.mode==='run'){ b.mode='pause'; this.setState({msg:'Paused. Press Start to continue.'}); } }
-dir_breaker(dx){ const b=this.G.b; b.px=Math.max(60,Math.min(580,b.px+dx*46)); }
-tick_breaker(t){ const b=this.G.b; const dt=Math.min(2,(t-(b.t||t))/16.7)||1; b.t=t; if(b.mode==='ready'){ b.x=b.px; return; } if(b.mode!=='run') return;
- b.x+=b.vx*dt; b.y+=b.vy*dt; if(b.x<10){b.x=10;b.vx=Math.abs(b.vx);} if(b.x>630){b.x=630;b.vx=-Math.abs(b.vx);} if(b.y<10){b.y=10;b.vy=Math.abs(b.vy);}
- if(b.vy>0&&b.y>=356&&b.y<380&&Math.abs(b.x-b.px)<70){ const sp=Math.hypot(b.vx,b.vy), k=(b.x-b.px)/70; b.vx=sp*k*.85; b.vy=-Math.sqrt(sp*sp-b.vx*b.vx); b.y=356; this.beep(440); }
- for(const k of b.br){ if(k.on&&b.x>k.x-8&&b.x<k.x+68+8&&b.y>k.y-8&&b.y<k.y+20+8){ k.on=false; b.vy=-b.vy; b.score+=(5-k.r)*10; this.beep(700); this.ui({hud:'Score '+b.score+' · Lives '+b.lives}); break; } }
- if(b.br.every(k=>!k.on)){ b.level++; this.bricks(); b.mode='ready'; b.y=356; this.setState({phase:'ready',msg:'Level cleared. Press Start for level '+b.level+'.'}); }
- if(b.y>410){ b.lives--; b.y=356; if(!b.lives){ b.mode='over'; this.record('breaker',b.score+' points',b.score); this.setState({phase:'ready',msg:'Game over. You scored '+b.score+' points.',hud:'Score '+b.score}); } else { b.mode='ready'; this.setState({phase:'ready',msg:'Ball lost. Press Start to serve again.',hud:'Score '+b.score+' · Lives '+b.lives}); } } }
-draw_breaker(){ const b=this.G.b; this.bg(); const col=['#8fe3ff','#5271ff','#8a4ee0','#d0568f','#e3b455']; b.br.forEach(k=>k.on&&this.rr(k.x,k.y,68,20,5,col[k.r])); this.rr(b.px-62,366,124,14,7,'#8fe3ff'); this.dot(b.x,b.y,9,'#fff',16); if(b.mode==='over') this.overlay('GAME OVER','Score '+b.score+' · Start to play again'); }
-/* memory */
-new_memory(){ const d=[0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7]; for(let i=15;i>0;i--){ const j=Math.random()*(i+1)|0; [d[i],d[j]]=[d[j],d[i]]; } this.G.q={d:d,up:[],done:Array(16).fill(false),moves:0,t0:0,wait:0,score:0}; }
-act_memory(){ this.new_memory(); this.setState({msg:'Cards shuffled. Find all eight pairs.',hud:'Moves 0'}); }
-pick_memory(x,y){ const q=this.G.q; const c=Math.floor((x-84)/120), r=Math.floor((y-12)/96); if(c<0||c>3||r<0||r>3||q.wait) return; const i=r*4+c; if(q.done[i]||q.up.includes(i)) return; if(!q.t0) q.t0=performance.now(); q.up.push(i); this.beep(520);
- if(q.up.length===2){ q.moves++; this.setState({hud:'Moves '+q.moves}); const [a,b]=q.up; if(q.d[a]===q.d[b]){ q.done[a]=q.done[b]=true; q.up=[]; this.beep(820); if(q.done.every(Boolean)){ const secs=Math.round((performance.now()-q.t0)/1000); q.score=Math.max(100,2000-q.moves*40-secs*5); this.record('memory',q.moves+' moves · '+secs+'s',q.score); this.setState({msg:'All pairs found in '+q.moves+' moves and '+secs+' seconds. Score '+q.score+'.'}); } } else q.wait=performance.now()+750; } }
-tick_memory(){ const q=this.G.q; if(q.wait&&performance.now()>q.wait){ q.wait=0; q.up=[]; } }
-shape(i,x,y){ const c=this.cx; const col=['#8fe3ff','#e3b455','#ff8ad0','#7dffd0','#a6b4ff','#ffb38a','#d6a8ff','#ffffff'][i]; c.fillStyle=col; c.strokeStyle=col; c.lineWidth=6; c.beginPath();
- const poly=(n,r,rot)=>{ for(let k=0;k<n;k++){ const a=rot+k*2*Math.PI/n; c[k?'lineTo':'moveTo'](x+r*Math.cos(a),y+r*Math.sin(a)); } c.closePath(); };
- if(i===0){poly(6,24,-1.57);c.fill();} else if(i===1){for(let k=0;k<10;k++){const a=-1.57+k*Math.PI/5,r=k%2?11:27;c[k?'lineTo':'moveTo'](x+r*Math.cos(a),y+r*Math.sin(a));}c.fill();} else if(i===2){poly(3,27,-1.57);c.fill();} else if(i===3){poly(4,27,0);c.fill();} else if(i===4){c.arc(x,y,21,0,7);c.stroke();} else if(i===5){poly(4,27,.785);c.stroke();} else if(i===6){c.moveTo(x-22,y);c.lineTo(x+22,y);c.moveTo(x,y-22);c.lineTo(x,y+22);c.lineWidth=11;c.stroke();} else {poly(5,25,-1.57);c.stroke();} }
-draw_memory(){ const q=this.G.q; this.bg(); for(let i=0;i<16;i++){ const x=90+(i%4)*120, y=16+(i/4|0)*96, up=q.done[i]||q.up.includes(i); this.rr(x,y,104,84,12,q.done[i]?'#16307a':up?'#1f2f96':'#0d1650'); this.cx.strokeStyle='#5271ff'; this.cx.lineWidth=2; this.cx.strokeRect(x+5,y+5,94,74); if(up) this.shape(q.d[i],x+52,y+42); else this.text('◆',x+52,y+43,22,'#6f84d8'); } }
-/* input */
-pos(e){ const r=this.cv.getBoundingClientRect(); return [(e.clientX-r.left)*640/r.width,(e.clientY-r.top)*400/r.height]; }
-onKey=(e)=>{ const v=this.state.view, k=e.key; const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[k]; if(d){ e.preventDefault(); if(this['dir_'+v]) this['dir_'+v](d[0],d[1]); } else if(k===' '||k==='Enter'){ e.preventDefault(); this['act_'+v](); } };
-onDown=(e)=>{ this.sw=this.pos(e); const v=this.state.view; if(this.pad) this.pad.focus({preventScroll:true}); if(v==='memory') this.pick_memory(this.sw[0],this.sw[1]); if(v==='breaker') this.G.b.px=Math.max(60,Math.min(580,this.sw[0])); };
-onMove=(e)=>{ if(this.state.view==='breaker') this.G.b.px=Math.max(60,Math.min(580,this.pos(e)[0])); };
-onUp=(e)=>{ const v=this.state.view; if(!this.sw||(v!=='snake'&&v!=='merge')) return; const p=this.pos(e), dx=p[0]-this.sw[0], dy=p[1]-this.sw[1]; if(Math.max(Math.abs(dx),Math.abs(dy))<24) return; if(Math.abs(dx)>Math.abs(dy)) this['dir_'+v](Math.sign(dx),0); else this['dir_'+v](0,Math.sign(dy)); };
-}
-window.GameHost = GameHost;
+// The Games section: hub, loading screen, menus, levels, sound, pause and results around the five games.
+(window.EXT = window.EXT || []).push((X) => {
+  const { VIEWS, A: actions, card, head, kv, esc, num, act } = X;
+  const G = window.AirdropArcade, V = window.AirdropViews, IDS = Object.keys(G.LEVELS);
+  const prefs = Object.assign({ sound: true, music: true }, X.ls.get('airdrop-audio'));
+  const arcade = () => X.S.arcade || { progress: {}, runs: [], boards: {}, points: 0, today: 0 };
+  const prog = (id, l) => arcade().progress[id]?.['L' + l];
+  const stars = (id) => Array.from({ length: G.LEVELS[id] }, (_, i) => prog(id, i + 1)?.stars || 0).reduce((a, b) => a + b, 0);
+  const unlocked = (id, l) => l === 1 || !!prog(id, l - 1)?.stars;
+  const awards = (id) => { const won = (l) => !!prog(id, l)?.stars; return [['First victory', won(1)], ['Perfect run', Array.from({ length: 10 }, (_, i) => prog(id, i + 1)?.stars).includes(3)], ['Halfway hero', won(5)], ['Grand master', won(10)]]; };
+  const chips = (id) => `<div class="awards">${awards(id).map(([n, ok]) => `<span class="pill ${ok ? 'ok' : 'off'}">${ok ? '★ ' : '☆ '}${n}</span>`).join('')}</div>`;
+  const points = () => `${num(arcade().points)} game points`;
+
+  VIEWS.games = () => {
+    queueMicrotask(() => document.querySelectorAll('canvas[data-cover]').forEach((c) => { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, -120); V[c.dataset.cover].cover(g, 4000); }));
+    return head('Games', `<span class="pill wait">${points()}</span>`)
+      + `<p class="small mut">Practice game points only: no cash value, not redeemable and separate from task points. Today ${arcade().today} of ${G.DAILY_CAP}.</p>
+      <div class="ghub">${IDS.map((id) => `<button type="button" class="gcard" data-act="playGame" data-arg="${id}" style="--c:${V[id].color}"><canvas data-cover="${id}" width="360" height="360" aria-hidden="true"></canvas><span class="gtag">${V[id].tag}</span><b>${V[id].name}</b><small>★ ${stars(id)} / ${G.LEVELS[id] * 3}</small><i>PLAY</i></button>`).join('')}</div>`;
+  };
+
+  // ---------- sound: synthesised here, so there are no audio files to load ----------
+  let ac = null, tune = null;
+  const audio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { ac = null; } return ac; };
+  function tone(freq, dur, type, vol, slide = 0, at = 0) {
+    const c = audio(); if (!c) return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur);
+  }
+  const SFX = { tap: () => tone(520, .06, 'triangle', .07), place: () => tone(240, .11, 'square', .05, -90), clear: () => [523, 659, 784].forEach((f, i) => tone(f, .16, 'triangle', .09, 0, i * .05)), coin: () => { tone(988, .07, 'square', .04); tone(1318, .12, 'square', .04, 0, .06); }, hit: () => tone(150, .28, 'sawtooth', .13, -100), no: () => tone(150, .09, 'square', .05), shot: () => tone(760, .05, 'sine', .025, -460), pop: () => tone(330, .08, 'triangle', .06, -200), win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .34, 'triangle', .11, 0, i * .11)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, .34, 'sawtooth', .08, 0, i * .16)) };
+  let lastShot = 0;
+  const sfx = (n) => { if (!prefs.sound) return; if (n === 'shot' || n === 'pop' || n === 'tap') { const now = performance.now(); if (now - lastShot < 60) return; lastShot = now; } SFX[n]?.(); };
+  const stopMusic = () => { clearInterval(tune); tune = null; };
+  function startMusic(m) {
+    stopMusic(); if (!prefs.music || !audio()) return;
+    let step = 0; const hz = (n) => 440 * 2 ** ((n - 69) / 12), line = [0, 2, 4, 2, 1, 3, 4, 3];
+    tune = setInterval(() => {
+      if (document.hidden) return;
+      const bar = Math.floor(step / 8) % 4, root = m.root + [0, 0, 5, 3][bar];
+      if (step % 4 === 0) tone(hz(root - 12), .34, 'triangle', .06);
+      if (step % 2 === 0) tone(hz(root + 12 + m.scale[line[(step / 2 + bar) % 8] % m.scale.length]), .22, 'sine', .03);
+      if (step % 8 === 4) tone(90, .09, 'sine', .08, -55);
+      step++;
+    }, 30000 / m.bpm);
+  }
+
+  // ---------- full-screen player ----------
+  let run = null; // the open game
+  const $ = (s) => run.el.querySelector(s);
+  const btn = (cmd, label, cls = '', off = false) => `<button type="button" class="btn ${cls}" data-cmd="${cmd}" ${off ? 'disabled' : ''}>${label}</button>`;
+  const toggles = () => `<div class="row">${btn('sound', '🔊 Sound ' + (prefs.sound ? 'on' : 'off'))}${btn('music', '🎵 Music ' + (prefs.music ? 'on' : 'off'))}</div>`;
+  const panel = (html) => { const o = $('.arc-over'); o.innerHTML = html ? `<div>${html}</div>` : ''; o.hidden = !html; if (html) o.scrollTop = 0; };
+
+  function open(id) {
+    close(true);
+    const el = document.createElement('div'); el.className = 'arc'; el.style.setProperty('--c', V[id].color);
+    el.innerHTML = `<div class="arc-top">${btn('back', '←')}<b>${V[id].name}</b>${btn('pause', '❚❚')}</div><div class="arc-stage"><canvas tabindex="0" aria-label="${V[id].name} game board"></canvas></div><div class="arc-over"></div>`;
+    document.body.appendChild(el); document.body.classList.add('playing');
+    history.pushState({ arc: id }, '');
+    run = { id, el, view: V[id], mode: 'level', level: nextLevel(id), state: 'loading', s: null, vs: null, log: [], parts: [], floats: [], shake: 0, acc: 0, last: performance.now() };
+    el.addEventListener('click', onClick);
+    const cv = $('canvas'); run.cv = cv; run.g = cv.getContext('2d');
+    cv.addEventListener('pointerdown', (e) => { if (run.state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* not needed */ } const [x, y] = local(e); run.view.down(x, y, run.s, run.vs, api); });
+    cv.addEventListener('pointermove', (e) => { if (run?.state !== 'play') return; const [x, y] = local(e); run.view.move(x, y, run.s, run.vs, api); });
+    cv.addEventListener('pointerup', (e) => { if (run?.state !== 'play') return; const [x, y] = local(e); run.view.up(x, y, run.s, run.vs, api); });
+    cv.addEventListener('pointercancel', () => { if (run) Object.assign(run.vs || {}, { drag: null, joy: null, start: null }); });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    resize(); newState();
+    loading(); requestAnimationFrame(frame);
+  }
+  function loading() {
+    panel(`<span class="pill">${run.view.tag}</span><h2>${run.view.name}</h2><div class="load"><i></i></div><p class="small mut">Loading…</p>`);
+    const me = run;
+    Promise.all([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(() => { if (run === me) menu(); });
+  }
+  const nextLevel = (id) => { let l = 1; while (l < G.LEVELS[id] && prog(id, l)?.stars) l++; return l; };
+  function close(silent) {
+    if (!run) return;
+    stopMusic(); run.el.remove(); run = null; document.body.classList.remove('playing');
+    if (!silent) X.refresh();
+  }
+  function menu() {
+    const { id, view } = run; run.state = 'menu'; stopMusic();
+    const b = arcade().boards[id]?.[G.setup(id, 'level', run.level, Date.now()).key] || [];
+    panel(`<span class="pill">${view.tag}</span><h2>${view.name}</h2><p class="small">${view.goal}</p>
+      <div class="lvls">${Array.from({ length: G.LEVELS[id] }, (_, i) => { const l = i + 1, p = prog(id, l), ok = unlocked(id, l); return `<button type="button" class="btn ${run.mode === 'level' && run.level === l ? 'pri' : ''}" data-cmd="level" data-v="${l}" ${ok ? '' : 'disabled'}>${ok ? l : '🔒'}<small>${p?.stars ? '★'.repeat(p.stars) : ok ? '·' : ''}</small></button>`; }).join('')}</div>
+      <p class="small mut">Level ${run.level}: first win pays ${G.REWARD[run.level - 1]} game points. Best score ${num(prog(id, run.level)?.best || 0)}</p>
+      ${btn('start', 'Play level ' + run.level, 'pri cta')}
+      ${btn('daily', 'Daily challenge · ' + G.DAILY_POINTS + ' points')}
+      ${toggles()}
+      <details><summary>How to play</summary><p class="small">${view.how} P or Esc pauses, R restarts.</p></details>
+      <details><summary>Achievements and high scores</summary>${chips(id)}${b.length ? kv(b.slice(0, 5).map((r, i) => [(i + 1) + '. ' + esc(r.name), num(r.score)])) : '<p class="small mut">No score on level ' + run.level + ' yet.</p>'}</details>`);
+  }
+  function newState() {
+    const o = G.setup(run.id, run.mode, run.level, Date.now());
+    Object.assign(run, { opts: o, s: G.GAMES[run.id].new(o), vs: run.view.init(), log: [], parts: [], floats: [], shake: 0, acc: 0, saved: false });
+  }
+  function start() { audio(); newState(); run.state = 'play'; panel(''); startMusic(run.view.music); run.cv.focus({ preventScroll: true }); }
+  function pause() {
+    if (run.state !== 'play') return;
+    run.state = 'pause'; stopMusic();
+    Object.assign(run.vs, { drag: null, joy: null, start: null, held: {} });
+    panel(`<h2>Paused</h2>${btn('resume', 'Resume', 'pri cta')}${btn('start', 'Restart level')}${btn('menu', 'Choose level')}${btn('quit', 'Quit to Games')}${toggles()}`);
+  }
+  const resume = () => { run.state = 'play'; panel(''); run.last = performance.now(); run.acc = 0; startMusic(run.view.music); };
+  function onClick(e) {
+    e.stopPropagation();
+    const b = e.target.closest('[data-cmd]'); if (!b || !run) return;
+    const c = b.dataset.cmd; audio(); if (c !== 'sound') sfx('tap');
+    if (c === 'back') { if (run.state === 'play') pause(); else history.back(); }
+    else if (c === 'pause') { if (run.state === 'play') pause(); else if (run.state === 'pause') resume(); }
+    else if (c === 'quit') history.back();
+    else if (c === 'menu') { newState(); menu(); }
+    else if (c === 'level') { run.level = +b.dataset.v; run.mode = 'level'; newState(); menu(); }
+    else if (c === 'start') start();
+    else if (c === 'daily') { run.mode = 'daily'; start(); }
+    else if (c === 'next') { run.mode = 'level'; run.level = Math.min(G.LEVELS[run.id], run.level + 1); start(); }
+    else if (c === 'resume') resume();
+    else if (c === 'sound' || c === 'music') {
+      prefs[c] = !prefs[c]; X.ls.set('airdrop-audio', prefs);
+      b.textContent = (c === 'sound' ? '🔊 Sound ' : '🎵 Music ') + (prefs[c] ? 'on' : 'off');
+      if (c === 'music' && !prefs.music) stopMusic();
+    }
+  }
+  async function finish() {
+    const me = run, { s, id, mode, opts, log } = run;
+    run.state = 'over'; stopMusic(); sfx(s.won ? 'win' : 'lose');
+    let note = 'Saving…', earned = 0;
+    const show = () => {
+      if (run !== me || run.state !== 'over') return;
+      const last = run.level >= G.LEVELS[id];
+      panel(`<h2 class="${s.won ? 'gold' : ''}">${s.won ? 'Victory!' : 'Game over'}</h2><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : ''}">★</span>`).join('')}</div><div class="total">${num(s.score)}</div>
+        ${earned ? `<p class="pill ok">+${earned} game points</p>` : ''}<p class="small mut">${esc(note)}</p>
+        ${s.won && mode === 'level' && !last ? btn('next', 'Next level', 'pri cta') : ''}${btn('start', s.won ? 'Play again' : 'Try again', s.won ? '' : 'pri cta')}${btn('menu', 'Choose level')}${btn('quit', 'Quit to Games')}`);
+    };
+    setTimeout(async () => {
+      try {
+        if (X.store.mode === 'server' && !X.S.user?.wallet) note = 'Connect your wallet to record scores.';
+        else {
+          const r = await X.store.submitRun({ game: id, mode, level: opts.level, key: opts.key, log });
+          earned = r.points; note = r.points ? 'Score verified by replay.' : r.won ? r.capped ? 'Daily point limit reached. Score saved.' : 'Score saved. Points are paid once per level.' : 'Score saved. No points for a loss.';
+          Object.assign(X.S, await X.store.state());
+        }
+      } catch (e) { note = e.message; }
+      show();
+    }, 650);
+  }
+  // Every move goes through here so that it is recorded for the score check.
+  const api = {
+    act(a) { if (!run || run.state !== 'play' || run.s.done) return false; const t = run.s.t, G_ = G.GAMES[run.id]; if (!G_.act(run.s, a)) return false; run.log.push(G_.real ? [t, ...a] : a); drain(); if (run.s.done) finish(); return true; },
+    sfx,
+    burst(x, y, col, n) { for (let i = 0; i < n && run.parts.length < 260; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 4; run.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, a: 1, col, r: 1.5 + Math.random() * 2.5 }); } },
+    float(msg, x, y, col) { run.floats.push({ msg, x, y, col, a: 1 }); },
+    shake(n) { if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) run.shake = Math.max(run.shake, n); },
+  };
+  const drain = () => { const ev = run.s.ev.splice(0); for (const e of ev) run.view.events(run.s, e, api, run.vs); };
+  function resize() {
+    if (!run) return;
+    const box = $('.arc-stage').getBoundingClientRect(), k = Math.min(box.width / 360, box.height / 600), d = Math.min(2, window.devicePixelRatio || 1);
+    run.cv.style.width = 360 * k + 'px'; run.cv.style.height = 600 * k + 'px'; run.cv.width = Math.round(360 * k * d); run.cv.height = Math.round(600 * k * d); run.scale = k * d;
+  }
+  const local = (e) => { const r = run.cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 360, (e.clientY - r.top) / r.height * 600]; };
+  function frame(now) {
+    if (!run) return;
+    const { s, view, vs, g } = run, def = G.GAMES[run.id];
+    const dt = Math.min(.2, (now - run.last) / 1000); run.last = now;
+    if (run.state === 'play' && def.real) {
+      run.acc += dt;
+      while (run.acc >= 1 / G.TICK && !s.done) { view.steer?.(s, vs, api); if (!s.choice) def.step(s); drain(); run.acc -= 1 / G.TICK; }
+      if (s.done && run.state === 'play') finish();
+    }
+    g.setTransform(run.scale, 0, 0, run.scale, 0, 0);
+    if (run.shake > .5) { g.translate((Math.random() - .5) * run.shake, (Math.random() - .5) * run.shake); run.shake *= .86; }
+    if (run.state === 'menu' || run.state === 'loading') view.cover(g, now); else view.draw(g, s, vs, now);
+    run.parts = run.parts.filter((p) => (p.a -= .028) > 0);
+    for (const p of run.parts) { p.x += p.vx; p.y += p.vy; p.vy += .12; g.globalAlpha = p.a; V.disc(g, p.x, p.y, p.r, p.col); }
+    run.floats = run.floats.filter((f) => (f.a -= .016) > 0);
+    for (const f of run.floats) { g.globalAlpha = Math.min(1, f.a * 2); g.font = '800 18px Sora,system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = f.col; g.fillText(f.msg, f.x, f.y - (1 - f.a) * 40); }
+    g.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  function onKey(e) {
+    if (!run || e.ctrlKey || e.metaKey) return;
+    const down = e.type === 'keydown';
+    if (down && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); if (run.state === 'play') pause(); else if (run.state === 'pause') resume(); return; }
+    if (down && e.code === 'KeyR' && (run.state === 'play' || run.state === 'over' || run.state === 'pause')) { start(); return; }
+    if (!down && !G.GAMES[run.id].real) return; // turn-based games act on key press only
+    if (run.state === 'play' && run.view.key(e.code, run.s, run.vs, api, down)) e.preventDefault();
+  }
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+  addEventListener('resize', resize);
+  addEventListener('popstate', () => close());
+  addEventListener('hashchange', () => close(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && run?.state === 'play') pause(); });
+
+  actions.playGame = (id) => { open(id); return 'keep'; };
+});

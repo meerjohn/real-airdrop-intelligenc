@@ -39,7 +39,7 @@ function createApp({ db = DB.open(process.env.DB_PATH || 'data.sqlite'), env = p
       if (route === 'GET /api/state') {
         const st = S.list(db), w = user?.wallet;
         const profile = w ? Ref.identify(db, w) : null, referral = Ref.summary(db, w);
-        return send(200, { profile, referral, arcade: { runs: w ? G.mine(db, w) : [], boards: G.boards(db) }, user: { wallet: w || null, verified: !!(w && db.prepare('SELECT verifiedAt FROM users WHERE id=?').get(w)?.verifiedAt) }, ...st, entries: w ? S.mine(db, w) : [], payments: w ? pay.forWallet(w) : [],
+        return send(200, { profile, referral, arcade: G.state(db, w), user: { wallet: w || null, verified: !!(w && db.prepare('SELECT verifiedAt FROM users WHERE id=?').get(w)?.verifiedAt) }, ...st, entries: w ? S.mine(db, w) : [], payments: w ? pay.forWallet(w) : [],
           rewards: w ? db.prepare("SELECT a.asset,d.units,d.status,d.txHash,d.at,e.slot FROM distributions d JOIN allocations a ON a.id=d.allocation JOIN entries e ON e.code=d.code WHERE e.wallet=?").all(w) : [],
           tasks: P.tasks(db), ...(w ? P.forUser(db, w) : { completions: [], ledger: [] }), settings: P.settings(db), quantities: T.balances(db).filter((b) => b.purchased !== '0').map((b) => ({ asset: b.asset, units: b.purchased })) });
       }

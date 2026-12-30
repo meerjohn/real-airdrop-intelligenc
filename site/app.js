@@ -114,11 +114,7 @@ const VIEWS = {
   install() {
     return head('Install app') + `<div class="grid">${card(`<h2>Android (Chrome)</h2><ol><li>Open this app’s web address in Chrome</li><li>Tap the ⋮ menu</li><li>Tap <b>Add to Home screen</b>, then <b>Install</b></li></ol>${act('install', '', 'Install now', 'pri')}`)}${card('<h2>iPhone and iPad (Safari)</h2><ol><li>Open this app’s web address in Safari</li><li>Tap Share</li><li>Tap <b>Add to Home Screen</b></li></ol>')}</div><p class="small mut">Installing works from the app’s own web address over HTTPS, not from inside a preview window.</p>`;
   },
-  games() {
-    if (game) return gameView();
-    const G = [['ascent', 'Ascent', 'Secure your points before the climb ends'], ['snake', 'Coin Snake', 'Collect coins and grow'], ['merge', 'Gem Merge', 'Combine matching values'], ['breaker', 'Block Breaker', 'Clear every block'], ['memory', 'Memory Match', 'Find all eight pairs']];
-    return head('Games', `<span class="pill wait">${num(host.state.pts)} practice points</span>`) + `<p class="small mut">Practice points only. They are separate from task points, have no cash value and cannot be bought or withdrawn.</p><div class="grid two">${G.map(([k, n, d]) => card(`<h2>${n}</h2><p class="mut small">${d}</p><p class="small">Best: ${num(host.state.best[k])}</p>${act('play', k, 'Play', 'pri')}`)).join('')}</div>`;
-  },
+  games() { return head('Games'); }, // drawn by games.js
   studio() {
     return head('NFT Studio', '<a class="btn" href="#market">Marketplace</a>') + `<div class="cols" style="margin-top:0"><div class="stack">${card(`<h2>1 · Describe your artwork</h2><label for="prompt">Text prompt</label><textarea id="prompt" rows="3" placeholder="A luminous AI guardian above a floating city"></textarea><div style="margin-top:10px">${act('nogen', '', 'Generate image', 'pri')}</div><p class="small gold">AI generation is not connected yet. No image is generated in this preview.</p>`)}${card(`<h2>2 · Preview and edit sample artwork</h2><div style="max-width:300px;margin:10px auto">${art(0, edit.hue, edit.rot)}</div><div class="row">${act('edit', 'rot', 'Rotate')}${act('edit', 'hue', 'Change colour')}${act('edit', 'reset', 'Reset')}</div>`)}</div>
     ${card(`<h2>3 · Save and submit</h2><label for="title">Title</label><input id="title" maxlength="60"><label for="price">Asking price (GRAM)</label><input id="price" inputmode="decimal"><div class="row" style="margin-top:12px">${act('draft', 'Saved', 'Save creation')}${act('draft', 'Submitted for review', 'Submit for listing', 'pri')}</div>${kv([['Listing fee', 'Set by administrator'], ['Fee payment', 'Switched off'], ['Minting', 'Separate step, not active'], ['Blockchain transaction', 'None']])}`)}</div>`;
@@ -147,35 +143,7 @@ const VIEWS = {
     ${card(`<h2>Feature visibility</h2><div class="row">${NAV.filter(([r]) => !LOCKED.includes(r)).map(([r, n]) => act('hide', r, (S.hidden.includes(r) ? '○ ' : '● ') + n)).join('')}</div>`)}${card(act('reset', '', 'Reset all preview data'))}</div></div>`;
   },
 };
-const X = { VIEWS, A: null, card, head, kv, act, esc, num, when, pic, text, tabs, E, R, I, P, NAV, LOCKED, coins, points, toast, weekLeft, feeText, gram, drafts, art, listings, store, ls, tab, get S() { return S; }, get host() { return host; }, get route() { return route; }, get proofOpen() { return open; }, render: () => render(), refresh: async () => { S = await store.state(); render(); } };
-// ---------- games ----------
-let game = null;
-const host = new window.GameHost(() => { if (route === 'games' && game) paintGame(); });
-host.mount();
-const GN = { ascent: 'Ascent', snake: 'Coin Snake', merge: 'Gem Merge', breaker: 'Block Breaker', memory: 'Memory Match' };
-function controls() {
-  const b = (a, l, c = '') => act('g', a, l, c), pad = `<div class="dpad">${[['up', '▲', 2, 1], ['left', '◀', 1, 2], ['down', '▼', 2, 2], ['right', '▶', 3, 2]].map(([a, l, c, r]) => `<button type="button" class="btn" style="grid-column:${c};grid-row:${r}" data-act="g" data-arg="${a}" aria-label="${a}">${l}</button>`).join('')}</div>`;
-  if (game === 'ascent') return `<div class="row">${[10, 50, 100, 250].map((v) => act('stake', v, v)).join('')}<button type="button" class="btn pri" data-act="g" data-arg="go" id="g-go">Launch</button></div>`;
-  if (game === 'snake') return `<div class="row">${b('go', 'Start', 'pri')}${b('pause', 'Pause')}${['Easy', 'Medium', 'Hard'].map((n, i) => act('diff', i, n)).join('')}</div>${pad}`;
-  if (game === 'merge') return `<div class="row">${b('go', 'New game', 'pri')}${b('pause', 'Undo')}</div>${pad}`;
-  if (game === 'breaker') return `<div class="row">${b('go', 'Start', 'pri')}${b('pause', 'Pause')}${b('left', '◀ Left')}${b('right', 'Right ▶')}</div>`;
-  return b('go', 'Shuffle and restart', 'pri');
-}
-const gameView = () => head(GN[game], act('back', '', '← All games')) + `<div class="cols" style="margin-top:0">${card(`<div id="pad" tabindex="0"><canvas id="cv" width="640" height="400" aria-label="${GN[game]} board"></canvas></div><p id="g-msg" role="status" class="small"></p>${controls()}`)}${card('<div id="g-side"></div>')}</div>`;
-function paintGame() {
-  const s = host.state; if (!$('#g-msg')) return;
-  $('#g-msg').textContent = s.msg;
-  $('#g-side').innerHTML = kv([['Practice points', num(s.pts)], [game === 'ascent' ? 'Stake' : 'Current', game === 'ascent' ? s.stake : (s.hud || '—')], ['Best', num(s.best[game])]]) + `<h3 style="margin-top:12px">Recent results</h3>` + (s.hist[game].length ? kv(s.hist[game].map((r) => ['Result', r])) : '<p class="mut small">None yet.</p>');
-  if ($('#g-go') && game === 'ascent') $('#g-go').textContent = s.phase === 'run' ? 'Secure points' : s.phase === 'secured' ? 'Points secured' : 'Launch';
-}
-function startGame(k) {
-  game = k; render();
-  const cv = $('#cv'); host.setCv(cv); host.setPad($('#pad'));
-  cv.addEventListener('pointerdown', host.onDown); cv.addEventListener('pointerup', host.onUp); cv.addEventListener('pointermove', host.onMove);
-  $('#pad').addEventListener('keydown', host.onKey);
-  host.state.hud = ''; host.openGame(k); paintGame();
-}
-const leaveGame = () => { if (!game) return; host.state.view = ''; game = null; };
+const X = { VIEWS, A: null, card, head, kv, act, esc, num, when, pic, text, tabs, E, R, I, P, NAV, LOCKED, coins, points, toast, weekLeft, feeText, gram, drafts, art, listings, store, ls, tab, get S() { return S; }, get route() { return route; }, get proofOpen() { return open; }, render: () => render(), refresh: async () => { S = await store.state(); render(); } };
 // ---------- shell ----------
 function render() {
   const nav = NAV.filter(([r]) => !S.hidden.includes(r));
@@ -187,7 +155,7 @@ function render() {
 const menu = (on) => { $('#side').classList.toggle('open', on); $('#shade').classList.toggle('open', on); };
 async function go() {
   const r = location.hash.slice(1) || 'home';
-  leaveGame(); route = VIEWS[r] && !S.hidden.includes(r) ? r : 'home'; menu(false);
+  route = VIEWS[r] && !S.hidden.includes(r) ? r : 'home'; menu(false);
   S = await store.state(); render(); window.scrollTo(0, 0);
 }
 const A = {
@@ -220,10 +188,6 @@ const A = {
   draft: (status) => { const title = $('#title').value.trim(); if (!title) throw new Error('Add a title first.'); ls.set('airdrop-nft', [{ title, price: $('#price').value.trim(), status, ...edit }, ...drafts()]); toast(status === 'Saved' ? 'Saved to My listings.' : 'Saved as submitted. No fee was charged and nothing was minted.'); },
   remove: (i) => { const d = drafts(); d.splice(+i, 1); ls.set('airdrop-nft', d); },
   cat: (c) => { cat = c; }, item: (i) => { tab.item = +i; location.hash = 'item'; },
-  play: (k) => { startGame(k); return 'keep'; }, back: () => { leaveGame(); },
-  stake: (v) => { if (host.state.phase !== 'run') host.setState({ stake: +v }); return 'keep'; },
-  diff: (v) => { host.setState({ diff: +v }); toast(['Easy', 'Medium', 'Hard'][v] + ' speed.'); return 'keep'; },
-  g: (a) => { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[a]; if (d) host['dir_' + game]?.(...d); else if (a === 'pause') host['pause_' + game]?.(); else host['act_' + game](); paintGame(); return 'keep'; },
 };
 X.A = A;
 (window.EXT || []).forEach((f) => f(X));
@@ -235,7 +199,7 @@ document.addEventListener('click', async (ev) => {
     const r = await A[b.dataset.act](b.dataset.arg);
     if (r === 'keep') return;
     const keep = r === 'form' ? ['prompt', 'title', 'price'].map((i) => [i, $('#' + i)?.value]) : [];
-    S = await store.state(); if (route === 'games' && game) return; const y = window.scrollY; render(); window.scrollTo(0, y);
+    S = await store.state(); const y = window.scrollY; render(); window.scrollTo(0, y);
     keep.forEach(([i, v]) => { if ($('#' + i)) $('#' + i).value = v || ''; });
   } catch (e) { toast(e.message); }
 });

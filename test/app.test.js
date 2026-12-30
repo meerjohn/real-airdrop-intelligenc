@@ -167,15 +167,23 @@ test('automatic missions pay once, and only when the server can see the goal', a
   assert.equal(Pt.forUser(db, 'w').ledger.length, 1);
 });
 
-test('games: both winnable, scores come from replay, daily reward once', () => {
-  const G = require('../server/games'), A = require('../core/arcade'), Ref = require('../server/referrals'), { drive, defend } = require('./balance'), db = DB.open();
+test('games: all 50 levels winnable, scores come from replay, points are small, once and capped', () => {
+  const G = require('../server/games'), A = require('../core/arcade'), Ref = require('../server/referrals'), { play } = require('./bots'), db = DB.open();
   S.init(db); Pt.init(db); Ref.init(db); G.init(db); Pt.upsertUser(db, 'w'); Ref.identify(db, 'w');
-  for (const [game, bot] of [['racing', drive], ['defense', defend]]) for (let l = 1; l <= A.LEVELS[game]; l++) {
-    const r = bot(l, true); assert.ok(r.s.won, game + ' level ' + l + ' is winnable'); assert.equal(bot(l, false).s.won, false, 'doing nothing loses');
-    assert.equal(G.submit(db, 'w', { game, mode: 'level', level: l, key: 'L' + l, log: r.log, score: 999999 }).score, r.score, 'claimed score is ignored');
-    assert.throws(() => G.submit(db, 'w', { game, mode: 'level', level: l, key: 'L' + l, log: r.log }), /already/);
+  let paid = 0, capped = false, n = 0;
+  const day = Date.parse('2026-12-31T10:00:00Z');
+  for (const game in A.LEVELS) for (let l = 1; l <= A.LEVELS[game]; l++) {
+    const opts = A.setup(game, 'level', l, day), r = play(game, opts);
+    assert.ok(r.s.won, game + ' level ' + l + ' is winnable'); n++;
+    const body = { game, mode: 'level', level: l, key: 'L' + l, log: r.log, score: 999999 };
+    const out = G.submit(db, 'w', body, day);
+    assert.equal(out.score, r.s.score, 'claimed score is ignored'); assert.ok(out.score <= 1000);
+    paid += out.points; capped ||= out.capped;
+    assert.throws(() => G.submit(db, 'w', body, day), /already/);
   }
-  assert.throws(() => G.submit(db, 'w', { game: 'defense', mode: 'level', level: 1, key: 'L1', log: [[0, 'b', 0, 0, 'cannon'], [0, 'b', 1, 0, 'cannon']] }), /not allowed/);
-  assert.throws(() => G.submit(db, 'w', { game: 'racing', mode: 'daily', key: '2000-01-01', log: [] }), /ended/);
-  assert.equal(Pt.forUser(db, 'w').ledger.length, 0, 'ordinary levels pay no points');
+  assert.equal(n, 50); assert.equal(paid, A.DAILY_CAP, 'daily cap holds'); assert.ok(capped);
+  assert.throws(() => G.submit(db, 'w', { game: 'forge', mode: 'level', level: 1, key: 'L1', log: [['p', 0, 9, 9]] }), /not allowed/);
+  assert.throws(() => G.submit(db, 'w', { game: 'sort', mode: 'daily', key: '2000-01-01', log: [] }), /ended/);
+  assert.equal(Pt.forUser(db, 'w').ledger.length, 0, 'game points never enter the task-point ledger');
+  assert.equal(G.state(db, 'w', day).points, A.DAILY_CAP);
 });
