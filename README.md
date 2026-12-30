@@ -18,7 +18,7 @@ Native Android and iOS apps can use the same server API later.
 
 ## Hosting settings included
 - `netlify.toml` (Netlify; for Cloudflare Pages set the output directory to `site`, with no build command)
-- `.github/workflows/pages.yml` (GitHub Pages; choose Settings > Pages > Source: GitHub Actions)
+- Public preview: GitHub Pages, served from the `gh-pages` branch (a copy of `site/` without the admin files).
 - `render.yaml` (full server with a persistent disk, on a paid plan)
 
 Admin dashboard: `https://YOUR-SERVER/admin.html`, signed in with ADMIN_TOKEN. It does not work on static hosting.
