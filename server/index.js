@@ -22,11 +22,11 @@ function createApp({ db = DB.open(process.env.DB_PATH || 'data.sqlite'), env = p
       const ip = req.socket.remoteAddress, min = Math.floor(Date.now() / 60000), h = hits.get(ip);
       hits.set(ip, h && h.min === min ? { min, n: h.n + 1 } : { min, n: 1 });
       if (hits.get(ip).n > 240) return send(429, { error: 'Too many requests.' });
-      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return send(200, { url: 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: 'https://' + env.APP_DOMAIN + '/img/emblem.png' });
+      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return send(200, { url: 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: 'https://' + env.APP_DOMAIN + '/img/icon-192.png' });
       if (!url.pathname.startsWith('/api/')) {
         const f = path.join(siteDir, path.normalize(url.pathname === '/' ? '/index.html' : url.pathname));
         if (!f.startsWith(siteDir) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(404, { error: 'Not found.' });
-        res.writeHead(200, { 'content-type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.css': 'text/css', '.webmanifest': 'application/manifest+json' }[path.extname(f)] || 'application/octet-stream' });
+        res.writeHead(200, { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'content-type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.css': 'text/css', '.webmanifest': 'application/manifest+json' }[path.extname(f)] || 'application/octet-stream' });
         return fs.createReadStream(f).pipe(res);
       }
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > (url.pathname === '/api/game' ? 150000 : 20000)) return send(413, { error: 'Request too large.' }); }

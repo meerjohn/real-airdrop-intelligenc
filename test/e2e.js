@@ -12,11 +12,11 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
     const to = async (r) => { await p.goto(url + '#' + r); await p.waitForTimeout(250); };
     for (const r of ['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin']) {
       await to(r); const m = await p.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight, t: document.body.innerText, broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).length }));
-      check(m.w <= vp.width, `${name} ${r} overflows ${m.w}`); check(!/\bRAI\b|telegram|upcoming/i.test(m.t.replace(/raid/gi, '')), `${name} ${r} shows a removed word`); check(!m.broken, `${name} ${r} broken image`);
+      check(m.w <= vp.width, `${name} ${r} overflows ${m.w}`); check(!/\bRAI\b|upcoming/i.test(m.t.replace(/raid/gi, '')) && (r === 'admin' || !/telegram/i.test(m.t)), `${name} ${r} shows a removed word`); check(!m.broken, `${name} ${r} broken image`);
       if (['home', 'tasks', 'wallet', 'airdrops', 'games', 'profile', 'slots'].includes(r)) await p.screenshot({ path: `${shots}/${name}-${r}.png` });
       if (r === 'home') console.log(name, 'home height', m.h);
       const hrefs = await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href').slice(1)));
-      for (const h of hrefs) check(['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin'].includes(h), 'dead link ' + h);
+      for (const h of hrefs) check(['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin', 'racing', 'defense'].includes(h), 'dead link ' + h);
     }
     await to('wallet'); await act('connect'); await to('slots');
     check(await p.locator('#view [data-act="join"]').count() === 10 && await p.locator('#view [data-act="view"]').count() === 10, 'ten open slots with View and Join');

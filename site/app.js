@@ -27,8 +27,8 @@ const current = () => S.visible.find((s) => s.status === 'open');
 const bar = (s) => `<div class="bar"><i style="width:${(s.filled / s.capacity) * 100}%"></i></div>`;
 const weekLeft = () => { const d = new Date(); const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (8 - (d.getUTCDay() || 7))); let s = Math.floor((end - d) / 1000); const dd = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return `${dd}d ${h}h ${m}m ${s % 60}s`; };
 function social() {
-  return `<div class="social">${Object.entries(window.ICONS.social).map(([k, [name, bg, svg]]) => {
-    const url = S.links?.[k], inner = `<i style="background:${bg}">${svg}</i>${name}`;
+  return `<div class="social">${Object.entries(window.ICONS.social).filter(([k]) => k !== 'telegram' || S.links?.[k] || window.LINKS?.[k]).map(([k, [name, bg, svg]]) => {
+    const url = S.links?.[k] || window.LINKS?.[k], inner = `<i style="background:${bg}">${svg}</i>${name}`;
     return /^https:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<button type="button" data-act="nolink" data-arg="${name}">${inner}</button>`;
   }).join('')}</div>`;
 }
@@ -143,7 +143,7 @@ const VIEWS = {
     return head('Admin preview') + `<p class="small gold">Demonstrates the controls. Changes apply to this device only.</p><div class="cols"><div class="stack">${card(`<h2>Submissions awaiting review</h2>${pend.length ? pend.map((c) => `<div class="kv"><span>${esc(c.task)}: ${esc(c.proof)}</span><span class="row">${act('approve', c.id, 'Approve', 'pri')}${act('reject', c.id, 'Reject')}</span></div>`).join('') : '<p class="mut small">None.</p>'}`)}
     ${card(`<h2>Tasks</h2>${S.tasks.map((t) => `<div class="kv"><span>${esc(t.title)} · ${t.points}${t.active ? '' : ' · off'}</span><span class="row">${act('toggle', t.id, t.active ? 'Deactivate' : 'Activate')}${act('editTask', t.id, 'Edit')}</span></div>`).join('')}`)}</div>
     <div class="stack">${card(`<h2>${e.id ? 'Edit task' : 'New task'}</h2>${f('t-title', 'Title', e.title)}${f('t-desc', 'Description', e.description)}${f('t-points', 'Points', e.points, 'number')}${sel('t-group', 'Group', e.group, ['daily', 'social', 'special', 'mission'])}${sel('t-verify', 'Verification', e.verify, ['review', 'checkin', 'auto'])}${f('t-start', 'Start date', e.start, 'date')}${f('t-end', 'End date', e.end, 'date')}<div class="row" style="margin-top:10px">${act('saveTask', e.id, 'Save task', 'pri')}${act('editTask', '', 'Clear')}</div>`)}
-    ${card(`<h2>Links</h2>${['support', 'discord', 'x', 'youtube', 'instagram', 'facebook', 'tiktok', 'reddit'].map((k) => f('l-' + k, k, S.links[k] || '')).join('')}<div style="margin-top:10px">${act('saveLinks', '', 'Save links', 'pri')}</div>`)}
+    ${card(`<h2>Links</h2>${['support', 'telegram', 'discord', 'x', 'youtube', 'instagram', 'facebook', 'tiktok', 'reddit'].map((k) => f('l-' + k, k, S.links[k] || '')).join('')}<div style="margin-top:10px">${act('saveLinks', '', 'Save links', 'pri')}</div>`)}
     ${card(`<h2>Feature visibility</h2><div class="row">${NAV.filter(([r]) => !LOCKED.includes(r)).map(([r, n]) => act('hide', r, (S.hidden.includes(r) ? '○ ' : '● ') + n)).join('')}</div>`)}${card(act('reset', '', 'Reset all preview data'))}</div></div>`;
   },
 };

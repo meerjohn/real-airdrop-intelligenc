@@ -2,8 +2,8 @@
 (window.EXT = window.EXT || []).push((X) => {
   const { VIEWS, A, card, head, kv, act, esc, num, E, I, P } = X;
   const sh = (eyebrow, title, right = '') => `<div class="sh rv"><div><span class="eb">${eyebrow}</span><h2>${title}</h2></div>${right}</div>`;
-  const socials = () => `<div class="socials rv">${Object.entries(window.ICONS.social).map(([k, [name, bg, svg]]) => {
-    const url = X.S.links?.[k], brand = k === 'x' || k === 'tiktok' ? '#4fd8ff' : k === 'instagram' ? '#d6469a' : bg;
+  const socials = () => `<div class="socials rv">${Object.entries(window.ICONS.social).filter(([k]) => k !== 'telegram' || X.S.links?.[k] || window.LINKS?.[k]).map(([k, [name, bg, svg]]) => {
+    const url = X.S.links?.[k] || window.LINKS?.[k], brand = k === 'x' || k === 'tiktok' ? '#4fd8ff' : k === 'instagram' ? '#d6469a' : bg;
     return `<div class="card sc" style="--b:${brand};--i:${k === 'instagram' ? 'linear-gradient(45deg,#f9a03f,#d6249f,#285AEB)' : bg}"><i>${k === 'instagram' ? svg.replace(/#000/g, '#fff') : svg}</i><b>${name}</b>${/^https:\/\//.test(url || '') ? `<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">${k === 'discord' || k === 'reddit' ? 'Join' : 'Follow'}</a>` : '<button class="btn" disabled>Link coming soon</button>'}</div>`;
   }).join('')}</div>`;
   X.socials = socials;

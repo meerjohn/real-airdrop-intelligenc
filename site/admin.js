@@ -14,7 +14,7 @@ const table = (cols, rows) => rows.length ? `<div class="scroll"><table><tr>${co
 const btn = (a, v, l, c = '') => `<button type="button" class="btn ${c}" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
 const field = (id, label, v, type = 'text') => `<label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(v)}">`;
 const select = (id, label, v, opts) => `<label for="${id}">${label}</label><select id="${id}">${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-const LINKS = ['support', 'discord', 'x', 'youtube', 'instagram', 'facebook', 'tiktok', 'reddit'];
+const LINKS = ['telegram', 'support', 'discord', 'x', 'youtube', 'instagram', 'facebook', 'tiktok', 'reddit'];
 const FEATURES = ['about', 'airdrops', 'slots', 'tasks', 'wallet', 'points', 'games', 'studio', 'market', 'missions', 'roadmap', 'community', 'faq', 'coin'];
 async function load() {
   const [tasks, reviews, users, points, refunds, treasury, referrals, state] = await Promise.all(['tasks', 'reviews', 'users', 'points', 'refunds', 'treasury', 'referrals'].map((p) => call('/api/admin/' + p)).concat(call('/api/state')));
