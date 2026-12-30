@@ -2,7 +2,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const DB = require('./db'), S = require('./slots'), T = require('./treasury'), proof = require('./tonproof'), P = require('./points'), Ref = require('./referrals'), G = require('./games'), Pay = require('./pay'), TON = require('./ton');
 // Public key of a deployed wallet, read from the chain.
 const toncenter = (env) => async (address) => {
-  const r = await (await fetch('https://toncenter.com/api/v2/runGetMethod', { method: 'POST', headers: { 'content-type': 'application/json', ...(env.TONCENTER_KEY ? { 'x-api-key': env.TONCENTER_KEY } : {}) }, body: JSON.stringify({ address, method: 'get_public_key', stack: [] }) })).json();
+  const r = await (await fetch((env.TON_NETWORK === 'testnet' ? 'https://testnet.toncenter.com' : 'https://toncenter.com') + '/api/v2/runGetMethod', { method: 'POST', headers: { 'content-type': 'application/json', ...(env.TONCENTER_KEY ? { 'x-api-key': env.TONCENTER_KEY } : {}) }, body: JSON.stringify({ address, method: 'get_public_key', stack: [] }) })).json();
   return Buffer.from(BigInt(r.result.stack[0][1]).toString(16).padStart(64, '0'), 'hex');
 };
 function createApp({ db = DB.open(process.env.DB_PATH || 'data.sqlite'), env = process.env, getPublicKey, rate, lookup, siteDir = path.join(__dirname, '../site') } = {}) {
@@ -22,7 +22,7 @@ function createApp({ db = DB.open(process.env.DB_PATH || 'data.sqlite'), env = p
       const ip = req.socket.remoteAddress, min = Math.floor(Date.now() / 60000), h = hits.get(ip);
       hits.set(ip, h && h.min === min ? { min, n: h.n + 1 } : { min, n: 1 });
       if (hits.get(ip).n > 240) return send(429, { error: 'Too many requests.' });
-      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return send(200, { url: 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: 'https://' + env.APP_DOMAIN + '/img/icon-192.png' });
+      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return res.setHeader('access-control-allow-origin', '*'), send(200, { url: 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: 'https://' + env.APP_DOMAIN + '/img/icon-192.png' });
       if (!url.pathname.startsWith('/api/')) {
         const f = path.join(siteDir, path.normalize(url.pathname === '/' ? '/index.html' : url.pathname));
         if (!f.startsWith(siteDir) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(404, { error: 'Not found.' });
