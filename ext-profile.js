@@ -39,7 +39,7 @@
   VIEWS.profile = () => {
     const S = X.S, p = S.profile || {}, w = S.user?.wallet, preview = X.store.mode === 'preview', t = tab.profile || 0;
     const done = S.completions.filter((c) => c.status === 'done'), n = S.referral.dates.length, lv = F.level(n);
-    const hist = Object.entries(X.host.state.hist).flatMap(([g, l]) => l.map((r) => [g[0].toUpperCase() + g.slice(1), r]));
+    const hist = (S.arcade?.runs || []).slice(0, 20).map((r) => [{ forge: 'Block Forge', merge: 'Core Merge', sort: 'Energy Sort', rush: 'Neon Rush', survivor: 'Nova Survivor' }[r.game] + ' · ' + (r.mode === 'daily' ? 'daily' : 'level ' + r.level), (r.won ? 'Won · ' : 'Lost · ') + r.score]);
     const list = (title, rows, empty) => card(`<h2>${title}</h2>${rows.length ? kv(rows) : `<p class="mut small">${empty}</p>`}`);
     const top = `<section class="card phead"><div class="ava">${p.avatar ? `<img src="${p.avatar}" alt="Profile picture">` : P(I.profile)}</div><div><h2>${esc(p.fullName || p.username || 'Member')}</h2><div class="small mut">${p.username ? '@' + esc(p.username) + ' · ' : ''}${p.uid || 'Not signed in'}</div>
       <span class="pill ${S.user?.verified ? 'ok' : 'wait'}">${S.user?.verified === 'test' ? 'Test status' : S.user?.verified ? 'Verified' : 'Not verified'}</span></div>${lv ? badge(lv.id, true, 52) : ''}</section>

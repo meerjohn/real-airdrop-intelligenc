@@ -30,9 +30,11 @@ function localStore() {
     mode: 'preview',
     async state() {
       const progress = Object.fromEntries(Object.entries(metric).map(([k, f]) => [k, f()]));
-      const best = {}; for (const r of d.runs ||= []) { const b = (best[r.game] ||= {}); (b[r.key] ||= []).push(r.score); }
-      const boards = Object.fromEntries(Object.keys(G.LEVELS).map((g) => [g, Object.fromEntries(Object.entries(best[g] || {}).map(([k, v]) => [k, v.sort((a, b) => b - a).slice(0, 5).map((score) => ({ name: d.profile.username || 'You', score }))]))]));
-      return { arcade: { runs: d.runs, boards }, progress, profile: { uid: d.uid, code: d.code, ...d.profile }, referral: { rule: 'joined', percent: 0, invited: d.refDates.length, dates: d.refDates, commissions: [], referred: !!d.referredBy, leaderboard: d.refDates.length ? [{ name: d.profile.username || 'You', count: d.refDates.length }] : [] }, user: { wallet: d.wallet, verified: d.wallet ? d.testVerified || null : null }, visible: E.visible(d.st), history: E.history(d.st), entries: d.st.entries.filter((e) => e.wallet === d.wallet), payments: [], rewards: [], quantities: [],
+      d.runs ||= []; d.gp ||= { paid: {}, progress: {}, total: 0, day: '', today: 0 };
+      const today = new Date().toISOString().slice(0, 10);
+      const boards = {};
+      for (const g in G.LEVELS) { boards[g] = {}; for (const [k, p] of Object.entries(d.gp.progress[g] || {})) boards[g][k] = [{ name: d.profile.username || 'You', score: p.best }]; }
+      return { arcade: { runs: d.runs, boards, progress: d.gp.progress, points: d.gp.total, today: d.gp.day === today ? d.gp.today : 0 }, progress, profile: { uid: d.uid, code: d.code, ...d.profile }, referral: { rule: 'joined', percent: 0, invited: d.refDates.length, dates: d.refDates, commissions: [], referred: !!d.referredBy, leaderboard: d.refDates.length ? [{ name: d.profile.username || 'You', count: d.refDates.length }] : [] }, user: { wallet: d.wallet, verified: d.wallet ? d.testVerified || null : null }, visible: E.visible(d.st), history: E.history(d.st), entries: d.st.entries.filter((e) => e.wallet === d.wallet), payments: [], rewards: [], quantities: [],
         tasks: d.tasks, completions: d.completions, ledger: d.ledger, links: d.links, hidden: d.hidden, payment: await previewPayment() };
     },
     async connect() { d.wallet = 'TEST-WALLET-' + E.codeFrom(rand(16)).slice(-9); save(); return 'Test wallet connected. It holds no coins and proves no ownership.'; },
@@ -64,11 +66,16 @@ function localStore() {
     async submitRun({ game, mode, level, key, log }) {
       const opts = G.setup(game, mode, level, Date.now());
       if (opts.key !== key) throw new Error('That challenge has ended.');
-      const r = G.replay(game, opts, log), runs = (d.runs ||= []);
-      const paid = mode === 'daily' && r.won && !runs.some((x) => x.game === game && x.key === key && x.won);
-      runs.unshift({ game, mode, key, level: opts.level, score: r.score, won: r.won, stats: { crashes: r.s.crashes, lives: r.s.lives, coins: r.s.coins, wave: r.s.wave }, at: Date.now() }); d.runs = runs.slice(0, 100);
-      if (paid) d.ledger.push({ points: G.DAILY_POINTS, reason: 'Daily challenge: ' + game, at: Date.now() });
-      save(); return { score: r.score, won: r.won, points: paid ? G.DAILY_POINTS : 0 };
+      const r = G.replay(game, opts, log);
+      if (!r.done) throw new Error('This game was not finished.');
+      const gp = (d.gp ||= { paid: {}, progress: {}, total: 0, day: '', today: 0 }), today = new Date().toISOString().slice(0, 10);
+      if (gp.day !== today) { gp.day = today; gp.today = 0; }
+      if (mode === 'level') { const p = ((gp.progress[game] ||= {})[key] ||= { stars: 0, best: 0 }); p.stars = Math.max(p.stars, r.stars); p.best = Math.max(p.best, r.score); }
+      let points = 0, capped = false;
+      const id = game + ':' + key;
+      if (r.won && !gp.paid[id]) { points = Math.min(mode === 'daily' ? G.DAILY_POINTS : G.REWARD[opts.level - 1], G.DAILY_CAP - gp.today); if (points > 0) { gp.paid[id] = points; gp.today += points; gp.total += points; } else capped = true; }
+      (d.runs ||= []).unshift({ game, mode, key, level: opts.level, score: r.score, won: r.won, at: Date.now() }); d.runs = d.runs.slice(0, 60);
+      save(); return { score: r.score, won: r.won, points, capped };
     },
     admin: {
       testReferrals(n) { if (!n) d.refDates = []; else for (let i = 0; i < n; i++) d.refDates.push(Date.now()); save(); },
