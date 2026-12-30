@@ -1,0 +1,15 @@
+# Full application with server and admin dashboard. The disk keeps the database between deployments.
+services:
+  - type: web
+    name: real-airdrop-intelligence
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/slots
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: APP_DOMAIN, sync: false }
+      - { key: SESSION_SECRET, generateValue: true }
+      - { key: ADMIN_TOKEN, generateValue: true }
+      - { key: PAYMENTS_ENABLED, value: "false" }
+      - { key: TREASURY_ADDRESS, sync: false }
+      - { key: TON_NETWORK, value: testnet }

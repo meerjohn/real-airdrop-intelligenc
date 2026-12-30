@@ -1,0 +1,4 @@
+shots
+*.sqlite*
+.env
+.git
