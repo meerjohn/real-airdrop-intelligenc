@@ -39,7 +39,7 @@
     ['airdrops', 'Weekly Airdrops', 'Numbered seats in open slots, with tickets and a published rule set for GRAM, NOT and DOGS campaigns.', 'drop', '#38e1ff', 'Preview', 'Explore campaigns'],
     ['games', 'The Arcade', 'Five original games with levels, achievements and verified, capped points.', 'arcade', '#ff7ac8', 'Playable now', 'Play the games'],
     ['studio', 'NFT Studio', 'A workspace for preparing artwork and submitting it for review. AI generation is planned.', 'studio', '#8b6cff', 'In development', 'Visit the studio'],
-    ['market', 'Marketplace', 'A gallery for sample collections and your saved creations. Trading is not yet active.', 'gallery', '#ffc857', 'Preview', 'Walk the gallery'],
+    ['market', 'Marketplace', 'NFT listings on the TON test network. Mainnet trading is not active.', 'gallery', '#ffc857', 'Preview', 'Walk the gallery'],
     ['nftpass', 'Access Passes', 'A planned collectible pass recognising early and consistent members.', 'pass', '#43f5a8', 'Concept', 'See the concept'],
   ];
   const portfolio = () => `
