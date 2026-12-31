@@ -1,0 +1,20 @@
+/* Board games: lobby cards and the full-screen game room. */
+.bg-lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 26px}@media(min-width:900px){.bg-lobby{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bg-card{position:relative;overflow:hidden;text-align:left;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);border-radius:22px;padding:0;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 30%,#0b1030),#080b22 72%);color:#fff;cursor:pointer;box-shadow:0 14px 34px color-mix(in srgb,var(--c) 22%,transparent);transition:transform .2s;font:inherit}
+.bg-card:active{transform:scale(.96)}.bg-card canvas{display:block;width:100%;aspect-ratio:4/3}.bg-card div{padding:8px 12px 12px}.bg-card b{display:block;font:700 16px 'Sora',sans-serif}.bg-card span{display:block;font-size:11.5px;color:var(--mut)}
+.bg-card em{display:block;margin-top:8px;padding:8px;border-radius:11px;text-align:center;font:700 12px 'Sora',sans-serif;font-style:normal;background:linear-gradient(100deg,var(--c),#6a4dff);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.bg-card::after{content:"";position:absolute;top:-40%;bottom:-40%;width:28%;left:-60%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);animation:bgshine 5s ease-in-out infinite}@keyframes bgshine{60%,100%{left:140%}}
+#bg-room{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));background:radial-gradient(700px 500px at 50% 0,color-mix(in srgb,var(--c) 34%,#0a0f30),#040616 75%);overscroll-behavior:contain}
+.bg-bar{width:min(560px,100%);display:flex;align-items:center;gap:8px;margin-bottom:8px}.bg-bar h2{flex:1;margin:0;font-size:19px;text-align:center}.bg-bar .btn{min-width:44px;min-height:40px;padding:0 10px}
+.bg-players{width:min(560px,100%);display:flex;gap:6px;margin-bottom:8px}.bg-p{flex:1;min-width:0;border-radius:14px;padding:6px 8px;border:1px solid rgba(160,180,255,.22);background:rgba(10,16,48,.75);text-align:center;font-size:11px;color:var(--mut)}
+.bg-p b{display:block;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bg-p i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--k)}
+.bg-p.on{border-color:var(--k);box-shadow:0 0 18px color-mix(in srgb,var(--k) 60%,transparent);transform:translateY(-2px)}
+.bg-say{min-height:22px;margin:6px 0;text-align:center;font:700 13px 'Sora',sans-serif;color:#ffd98a}
+#bg-room canvas.bg-board{display:block;border-radius:16px;touch-action:none;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08),0 0 40px color-mix(in srgb,var(--c) 40%,transparent)}
+.bg-menu{width:min(420px,100%);margin:auto;text-align:center}.bg-menu canvas{width:100%;border-radius:22px;margin-bottom:14px}.bg-menu .btn{width:100%;min-height:52px;margin-bottom:10px;font-size:14px}
+.bg-menu p{color:var(--mut);font-size:12.5px}
+.bg-over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:rgba(3,6,28,.78);text-align:center;padding:20px;z-index:3}.bg-over .cup{font-size:70px;animation:bgpop .6s cubic-bezier(.2,1.6,.4,1)}.bg-over h2{margin:0;font-size:26px}.bg-over .btn{min-width:200px;min-height:48px}
+@keyframes bgpop{from{transform:scale(0)}}
+.bg-fx{position:fixed;inset:0;pointer-events:none;z-index:4}
+.bg-row{display:flex;gap:8px;margin-top:8px;justify-content:center}
+@media(prefers-reduced-motion:reduce){.bg-card::after{animation:none}}
