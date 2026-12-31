@@ -1,10 +1,14 @@
 // One interface, two sources: the server when it is there, otherwise a clearly labelled on-device preview.
-const E = window.AirdropEngine, R = window.AirdropTasks, F = window.AirdropReferral, G = window.AirdropArcade;
+const E = window.AirdropEngine, R = window.AirdropTasks, F = window.AirdropReferral, G = window.AirdropArcade, C = window.AirdropChallenges;
 // A referral link opens the app with ?ref=CODE; it is kept until the visitor signs in.
 const incoming = new URLSearchParams(location.search).get('ref')?.toUpperCase();
 const ls = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } } };
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 let rateCache = null;
+// Preview-only test controls (simulated joins, made-up referrals) appear only with ?test=1.
+const session = { get: () => { try { return sessionStorage.getItem('airdrop-test') === '1'; } catch { return false; } }, set: () => { try { sessionStorage.setItem('airdrop-test', '1'); } catch { /* blocked */ } } };
+if (new URLSearchParams(location.search).get('test') === '1') session.set();
+const testing = session.get() || new URLSearchParams(location.search).get('test') === '1';
 // Live rate for display. Where the host blocks outside requests it is shown as unavailable, never guessed.
 async function previewPayment() {
   if (!rateCache || Date.now() - rateCache.at > 60000) {
@@ -18,7 +22,8 @@ async function previewPayment() {
 function localStore() {
   const fresh = () => ({ st: E.create(Date.now()), tasks: structuredClone(R.DEFAULTS), completions: [], ledger: [], wallet: null, links: {}, hidden: [] });
   let d = ls.get('airdrop-app') || fresh();
-  // Carry test data over from the previous version.
+  // Carry test data over from the previous version. Built-in tasks take the current reward tiers.
+  d.tasks = d.tasks.map((t) => { const now = R.DEFAULTS.find((x) => x.id === t.id); return now ? { ...t, points: now.points, tier: now.tier } : t; });
   E.migrate(d.st, Date.now()); d.tasks = d.tasks.filter((t) => ['checkin', 'review', 'auto'].includes(t.verify));
   R.DEFAULTS.forEach((t) => { if (t.verify === 'auto' && !d.tasks.some((x) => x.id === t.id)) d.tasks.push(structuredClone(t)); });
   d.uid ||= 'U-' + E.codeFrom(rand(16)).slice(-9).replace('-', ''); d.code ||= 'R-' + E.codeFrom(rand(16)).replace(/-/g, '').slice(-8);
@@ -27,14 +32,35 @@ function localStore() {
   const save = () => ls.set('airdrop-app', d);
   const award = (t) => d.ledger.push({ points: t.points, reason: t.title, at: Date.now() });
   return {
-    mode: 'preview',
+    mode: 'preview', testing,
+    // Challenge games run on the device in the preview. Points stay on this device.
+    async startChallenge(game, difficulty) {
+      const seed = 1 + Math.floor(Math.random() * 2 ** 30);
+      this.run = { id: seed, game, difficulty, seed, at: Date.now() };
+      return { id: seed, puzzle: C.create(game, difficulty, seed).open };
+    },
+    async finishChallenge(id, answer) {
+      const c = this.run; if (!c || c.id !== id) throw new Error('This game has already been recorded.');
+      this.run = null;
+      const r = C.grade(c.game, c.difficulty, c.seed, answer, Date.now() - c.at), today = new Date().toISOString().slice(0, 10);
+      const x = (d.ch ||= { day: '', today: 0, paid: {}, best: {}, total: 0 });
+      if (x.day !== today) { x.day = today; x.today = 0; x.paid = {}; }
+      let points = 0, capped = false;
+      if (r.won) {
+        const k = c.game + ':' + c.difficulty; (x.best[c.game] ||= {})[c.difficulty] = Math.max(x.best[c.game]?.[c.difficulty] || 0, r.score);
+        if (!x.paid[k]) { points = Math.min(C.POINTS[c.difficulty], C.CAP - x.today); if (points > 0) { x.paid[k] = 1; x.today += points; x.total += points; } else capped = true; }
+      }
+      save(); return { ...r, points, capped };
+    },
     async state() {
       const progress = Object.fromEntries(Object.entries(metric).map(([k, f]) => [k, f()]));
       d.runs ||= []; d.gp ||= { paid: {}, progress: {}, total: 0, day: '', today: 0 };
       const today = new Date().toISOString().slice(0, 10);
       const boards = {};
       for (const g in G.LEVELS) { boards[g] = {}; for (const [k, p] of Object.entries(d.gp.progress[g] || {})) boards[g][k] = [{ name: d.profile.username || 'You', score: p.best }]; }
-      return { arcade: { runs: d.runs, boards, progress: d.gp.progress, points: d.gp.total, today: d.gp.day === today ? d.gp.today : 0 }, progress, profile: { uid: d.uid, code: d.code, ...d.profile }, referral: { rule: 'joined', percent: 0, invited: d.refDates.length, dates: d.refDates, commissions: [], referred: !!d.referredBy, leaderboard: d.refDates.length ? [{ name: d.profile.username || 'You', count: d.refDates.length }] : [] }, user: { wallet: d.wallet, verified: d.wallet ? d.testVerified || null : null }, visible: E.visible(d.st), history: E.history(d.st), entries: d.st.entries.filter((e) => e.wallet === d.wallet), payments: [], rewards: [], quantities: [],
+      const ch = d.ch || { best: {} }, challengeBoards = {};
+      for (const [g, levels] of Object.entries(ch.best)) for (const [k, v] of Object.entries(levels)) (challengeBoards[g] ||= {})[k] = [{ name: d.profile.username || 'You', score: v }];
+      return { account: null, signed: !!d.wallet, unread: 0, arcade: { runs: d.runs, boards, progress: d.gp.progress, points: d.gp.total, today: d.gp.day === today ? d.gp.today : 0, challenges: { boards: challengeBoards, best: ch.best, rewards: { ...C.POINTS, cap: C.CAP } } }, progress, profile: { uid: d.uid, code: d.code, ...d.profile }, referral: { rule: 'joined', percent: 0, invited: d.refDates.length, dates: d.refDates, commissions: [], referred: !!d.referredBy, leaderboard: d.refDates.length ? [{ name: d.profile.username || 'You', count: d.refDates.length }] : [] }, user: { wallet: d.wallet, verified: d.wallet ? d.testVerified || null : null }, visible: E.visible(d.st), history: E.history(d.st), entries: d.st.entries.filter((e) => e.wallet === d.wallet), payments: [], rewards: [], quantities: [],
         tasks: d.tasks, completions: d.completions, ledger: d.ledger, links: d.links, hidden: d.hidden, payment: await previewPayment() };
     },
     async connect() { d.wallet = 'TEST-WALLET-' + E.codeFrom(rand(16)).slice(-9); save(); return 'Test wallet connected. It holds no coins and proves no ownership.'; },
@@ -88,10 +114,11 @@ function localStore() {
   };
 }
 function serverStore(config) {
-  let token = ls.get('airdrop-token'), ton = null; // the session survives restarts until it expires
-  const call = async (path, body) => {
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: token ? { authorization: 'Bearer ' + token } : {}, body: body && JSON.stringify(body) });
-    const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+  let ton = null;
+  // The session is an HttpOnly cookie, so no token is ever readable by scripts.
+  const call = async (path, body, method) => {
+    const r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'The server is not reachable. Try again.'), { code: j.code }); return j;
   };
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('The wallet library could not be loaded.')); document.head.appendChild(s); });
   async function wallet() {
@@ -99,23 +126,38 @@ function serverStore(config) {
     if (!ton) { await script('https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js'); ton = new window.TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + '/tonconnect-manifest.json' }); await ton.connectionRestored; }
     return ton;
   }
+  let signed = false;
   return {
-    mode: 'server',
-    async state() { const s = await call('/api/state'); if (s.user.wallet) s.progress = { verified: s.user.verified ? 1 : 0, seats: s.entries.filter((e) => e.walletVerified).length, checkins: s.completions.filter((c) => c.task === 'checkin' && c.status === 'done').length, referrals: s.referral.dates.length };
-      else s.progress = {}; if (token && !s.user.wallet) { token = null; ls.set('airdrop-token', null); } return { ...s, links: s.settings.links || {}, hidden: s.settings.hidden || [], payment: (await call('/api/config')).payment }; },
+    mode: 'server', testing: false, config, call,
+    // Raw file upload (picture or video).
+    async upload(path, file, headers = {}) {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream', ...headers }, body: file });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Upload failed.'); return j;
+    },
+    // Asks the member to approve a prepared transaction in their own wallet. Nothing is sent without that approval.
+    async send(request) {
+      const t = await wallet(); if (!t.connected) throw new Error('Reconnect your wallet in the Wallet page, then try again.');
+      await t.sendTransaction(request);
+    },
+    async startChallenge(game, difficulty) { return call('/api/challenge/start', { game, difficulty }); },
+    async finishChallenge(id, answer) { return call('/api/challenge/finish', { id, answer }); },
+    async state() { const s = await call('/api/state'); signed = !!s.account; s.signed = signed; s.progress = s.account ? { verified: s.user.verified ? 1 : 0, seats: s.entries.filter((e) => e.walletVerified).length, checkins: s.completions.filter((c) => c.task === 'checkin' && c.status === 'done').length, referrals: s.referral.dates.length } : {};
+      return { ...s, links: s.settings.links || {}, hidden: s.settings.hidden || [], payment: (await call('/api/config')).payment }; },
     async connect() {
+      if (!signed) { location.hash = 'account'; return 'Sign in first, then connect your wallet.'; }
       const t = await wallet(); if (t.connected) await t.disconnect();
-      const { payload } = await call('/api/auth/challenge');
+      const { payload } = await call('/api/wallet/challenge');
       t.setConnectRequestParameters({ state: 'ready', value: { tonProof: payload } });
       return new Promise((ok, no) => {
         const stop = t.onStatusChange(async (w) => {
           const p = w?.connectItems?.tonProof?.proof; if (!p) return; stop();
-          try { token = (await call('/api/auth/verify', { address: w.account.address, domain: p.domain.value, timestamp: p.timestamp, payload: p.payload, signature: p.signature, ref: ls.get('airdrop-ref') || undefined })).token; ls.set('airdrop-token', token); ok('Wallet verified. No funds were moved.'); } catch (e) { no(e); }
+          try { await call('/api/wallet/link', { address: w.account.address, domain: p.domain.value, timestamp: p.timestamp, payload: p.payload, signature: p.signature, stateInit: w.account.walletStateInit, network: w.account.chain }); ok('Wallet linked to your account. No funds were moved.'); } catch (e) { await t.disconnect().catch(() => {}); no(e); }
         });
         t.openModal();
       });
     },
-    async disconnect() { token = null; ls.set('airdrop-token', null); if (ton?.connected) await ton.disconnect(); },
+    async disconnect() { await call('/api/wallet/unlink', {}); if (ton?.connected) await ton.disconnect(); },
+    async logout() { await call('/api/auth/logout', {}); if (ton?.connected) await ton.disconnect(); },
     // Quote, approve in the wallet, then wait for the server to find the transfer on chain.
     async join(slot, progress) {
       const t = await wallet(); if (!t.connected) throw new Error('Reconnect your wallet, then try again.');
@@ -144,7 +186,7 @@ function serverStore(config) {
 }
 window.makeStore = async () => {
   if (incoming && F.CODE.test(incoming)) ls.set('airdrop-ref', incoming);
-  try { const r = await fetch('/api/config'); if (r.ok && r.headers.get('content-type')?.includes('json')) return serverStore(await r.json()); } catch { /* static hosting */ }
+  try { const r = await fetch('/api/config'); if (r.ok && r.headers.get('content-type')?.includes('json')) { const c = await r.json(); if (c.server) return serverStore(c); } } catch { /* static hosting */ }
   return localStore();
 };
 window.ls = ls;

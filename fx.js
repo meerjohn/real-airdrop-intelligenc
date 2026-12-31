@@ -2,6 +2,10 @@
 (() => {
   const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
   const c = document.getElementById('fx'), g = c.getContext('2d');
+  // Phones and small or low-memory devices get one still frame: a full-screen animation loop made scrolling lag.
+  const light = () => window.matchMedia('(pointer: coarse), (max-width: 900px)').matches || (navigator.deviceMemory || 8) <= 4;
+  let scrolled = 0;
+  addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true });
   const coins = ['gram', 'not', 'dogs'].map((n) => { const i = new Image(); i.src = 'img/' + n + '.png'; return i; });
   let W, H, nodes, pulses, bits, drops, last = 0;
   const R = (a, b) => a + Math.random() * (b - a);
@@ -15,8 +19,9 @@
     pulses = [];
   }
   function frame(t) {
-    if (!document.hidden && t - last > 30) { last = t; draw(t, still()); }
-    requestAnimationFrame(frame);
+    const busy = scrolled && t - scrolled < 200 || document.body.classList.contains('playing') || document.body.dataset.route === 'discover';
+    if (!document.hidden && !busy && t - last > 40) { last = t; draw(t, still()); }
+    if (!light() && !still()) requestAnimationFrame(frame);
   }
   function draw(t, calm) {
     g.clearRect(0, 0, W, H);
@@ -44,8 +49,15 @@
       if (coins[d.k].complete) g.drawImage(coins[d.k], x - s * .8, d.y + s * 1.7, s * 1.6, s * 1.6); g.globalAlpha = 1;
     }
   }
-  size(); addEventListener('resize', size); requestAnimationFrame(frame);
+  // Phone browsers fire resize whenever the address bar slides, so only a width change rebuilds the scene.
+  let width = 0;
+  const refit = () => { if (innerWidth === width && light()) return; width = innerWidth; size(); draw(0, true); };
+  refit(); addEventListener('resize', refit);
+  coins[2].onload = () => draw(0, true);
+  if (!light() && !still()) requestAnimationFrame(frame);
+  // Decorative animation pauses while it is off screen.
+  const rest = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('paused', !e.isIntersecting)), { rootMargin: '80px' });
   // sections rise into view as they are scrolled to
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .08 });
-  window.reveal = () => document.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n));
+  window.reveal = () => { document.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n)); rest.disconnect(); document.querySelectorAll('#view .hero2, #view .illus, #view .marq, #view .media, #view .socials, #view .mast, #view .mimg').forEach((n) => rest.observe(n)); };
 })();

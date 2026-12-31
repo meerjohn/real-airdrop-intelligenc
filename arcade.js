@@ -2,7 +2,7 @@
 // so scores are never taken on trust. No trigonometry here: every device must compute identical results.
 (function (root) {
   const TICK = 30, LEVELS = { forge: 10, merge: 10, sort: 10, rush: 10, survivor: 10 };
-  const REWARD = [5, 5, 5, 10, 10, 10, 15, 15, 20, 20], DAILY_POINTS = 10, DAILY_CAP = 40;
+  const REWARD = [2, 2, 3, 3, 4, 4, 5, 5, 8, 8], DAILY_POINTS = 5, DAILY_CAP = 25;
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
   const rnd = (s) => { s.r = (s.r + 0x6D2B79F5) >>> 0; let t = s.r; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const int = (s, n) => Math.floor(rnd(s) * n);
