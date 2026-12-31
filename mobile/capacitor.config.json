@@ -1,0 +1,2 @@
+{ "appId": "com.realairdropintelligence.app", "appName": "Real Airdrop", "webDir": "www", "backgroundColor": "#030a33",
+  "android": { "allowMixedContent": false } }

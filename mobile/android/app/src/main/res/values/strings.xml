@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Real Airdrop</string>
+    <string name="title_activity_main">Real Airdrop</string>
+    <string name="package_name">com.realairdropintelligence.app</string>
+    <string name="custom_url_scheme">com.realairdropintelligence.app</string>
+</resources>

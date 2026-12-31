@@ -74,7 +74,7 @@ const X = { VIEWS, A: null, card, head, kv, act, esc, num, when, tabs, E, R, I, 
 function render() {
   const nav = NAV.filter(([r]) => !S.hidden.includes(r));
   $('#side').innerHTML = `<a class="brand" href="#home"><span class="mark"><img src="img/emblem.png" alt=""></span><span class="word"><b style="color:#fff">REAL AIRDROP</b><span>INTELLIGENCE</span></span></a><nav aria-label="Main">${nav.map(([r, n]) => `<a href="#${r}" class="${r === route ? 'cur' : ''}">${P(I[r])}${n}</a>`).join('')}</nav>`;
-  $('#bottom').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['airdrops', 'AirDrop'], ['games', 'Games'], ['missions', 'Missions'], ['wallet', 'Wallet'], ['profile', 'Profile']].filter(([r]) => !S.hidden.includes(r)).map(([r, n]) => `<a href="#${r}" class="${r === route ? 'cur' : ''}">${P(I[r])}${n}</a>`).join('');
+  $('#bottom').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['games', 'Games'], ['airdrops', 'AirDrop'], ['missions', 'Missions'], ['wallet', 'Wallet'], ['profile', 'Profile']].filter(([r]) => !S.hidden.includes(r)).map(([r, n]) => `<a href="#${r}" class="${r === route ? 'cur' : ''}">${P(I[r])}${n}</a>`).join('');
   $('#view').innerHTML = (store.mode === 'preview' ? '<p class="small gold" style="margin:0 0 10px">Private preview · test data stays on this device</p>' : '') + VIEWS[route]();
   document.body.dataset.route = route;
   const n = $('#bell b'); if (n) { n.textContent = S.unread > 9 ? '9+' : S.unread || ''; }

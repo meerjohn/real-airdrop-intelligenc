@@ -1,6 +1,6 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const site = path.join(__dirname, '../site'), [routes, out] = [process.argv[2].split(','), process.argv[3] || 'shots/p'];
-const s = http.createServer((q, r) => { const f = path.join(site, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); });
+const s = http.createServer((q, r) => { const f = path.join(site, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' }[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); });
 s.listen(8795, async () => {
   const b = await chromium.launch();
   for (const [n, vp] of [['m', { width: 390, height: 844 }], ['d', { width: 1366, height: 860 }]]) {
