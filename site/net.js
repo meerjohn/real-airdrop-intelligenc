@@ -80,7 +80,7 @@
         link.sub(`${ROOT}/m/${m}`); link.pub(lobby, { t: 'start', id: me, to: d.id, name, match: m, seed, stake });
         begin({ match: m, seed, side: 0, stake, opp: d.name });
       } else if (how.join && d.t === 'start' && d.to === me) {
-        if (coins.get() < d.stake) { cancel(); return onFail(`This room needs ${d.stake} coins.`); }
+        if (coins.get() < d.stake) { cancel(); return onFail(`This room needs ${d.stake} points.`); }
         link.sub(`${ROOT}/m/${d.match}`);
         begin({ match: d.match, seed: d.seed, side: 1, stake: d.stake, opp: d.name });
       }

@@ -33,6 +33,8 @@
   // ---------- the room ----------
   let room = null, session = 0, cleanup = [], match = null, paid = false, searching = null;
   const Coins = () => window.Arena.coins;
+  const ENTRY = 10, PRIZE = 18, DAILY_WIN = 180;
+  const reward = (stake) => Math.floor(stake * 1.8);
   const stop = () => { session++; cleanup.forEach((f) => f()); cleanup = []; document.querySelectorAll('.bg-fx').forEach((n) => n.remove()); };
   // Leaving a live match forfeits the stake to the opponent.
   const leave = () => { searching?.(); searching = null; if (match) { match.end(!match.finished); match = null; } };
@@ -45,7 +47,7 @@
   const head = (name, extra = '') => `<div class="bg-bar"><button class="btn" data-bg="close" aria-label="Leave game">✕</button><h2>${name}</h2>${extra}<button class="btn" data-bg="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   function menu(id) {
     leave(); stop(); const g = G[id];
-    room.innerHTML = head(g.name) + `<div class="bg-menu"><canvas width="600" height="450"></canvas>${g.modes.map(([label], i) => `<button class="btn ${i ? '' : 'pri'}" data-bg="mode" data-i="${i}">${label}</button>`).join('')}<p>${g.help}</p><button class="btn gold" data-bg="online">🌐 Play online · win coins</button><p class="bg-coins">🪙 ${Coins().get()} game coins</p></div>`;
+    room.innerHTML = head(g.name) + `<div class="bg-menu"><canvas width="600" height="450"></canvas>${g.modes.map(([label], i) => `<button class="btn ${i ? '' : 'pri'}" data-bg="mode" data-i="${i}">${label}</button>`).join('')}<p>${g.help}</p><button class="btn gold" data-bg="online">🌐 Play online · win points</button><p class="bg-coins">Entry ${ENTRY} points · beat the computer to win ${PRIZE}</p><p class="bg-note" role="status"></p><p class="bg-coins">⭐ ${Coins().get()} points</p>${Coins().canClaim() ? '<button class="btn" data-bg="free">Claim 100 free points</button>' : ''}</div>`;
     g.cover(room.querySelector('canvas').getContext('2d'), 600, 450, api);
     handle(id);
   }
@@ -54,10 +56,10 @@
   const nick = () => { try { return localStorage.getItem('airdrop-nick') || ''; } catch { return ''; } };
   function online(id, note = '') {
     leave(); stop(); const g = G[id], c = Coins();
-    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-bank"><b>🪙 ${c.get()}</b><span>game coins · free, no cash value</span>${c.canClaim() ? '<button class="btn" data-bg="claim">Claim 500 free coins</button>' : ''}</div>
+    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-bank"><b>⭐ ${c.get()}</b><span>points · no cash value</span>${c.canClaim() ? '<button class="btn" data-bg="claim">Claim 100 free points</button>' : ''}</div>
       <p class="bg-note" role="status">${note}</p>
       <input id="nick" maxlength="14" placeholder="Your name" value="${window.Arena.clean(nick() || 'Player' + Math.floor(100 + Math.random() * 900))}" aria-label="Your name">
-      <div class="bg-stakes">${[50, 100, 500, 1000].map((v) => `<button class="btn ${v === stake ? 'on' : ''}" data-bg="stake" data-i="${v}" ${v > c.get() ? 'disabled' : ''}>Bet ${v}<small>win ${v * 2}</small></button>`).join('')}</div>
+      <div class="bg-stakes">${[50, 100, 500, 1000].map((v) => `<button class="btn ${v === stake ? 'on' : ''}" data-bg="stake" data-i="${v}" ${v > c.get() ? 'disabled' : ''}>Bet ${v}<small>win ${reward(v)}</small></button>`).join('')}</div>
       <button class="btn pri" data-bg="quick">⚡ Find an opponent</button>
       <button class="btn" data-bg="host">👥 Invite a friend (room code)</button>
       <div class="bg-join"><input id="code" inputmode="numeric" maxlength="6" placeholder="Friend's code" aria-label="Room code"><button class="btn" data-bg="join">Join</button></div>
@@ -67,18 +69,18 @@
   function seek(id, how) {
     const g = G[id], name = window.Arena.clean(room.querySelector('#nick').value);
     try { localStorage.setItem('airdrop-nick', name); } catch { /* private mode */ }
-    if (!how.join && stake > Coins().get()) return online(id, 'Not enough coins for that bet.');
-    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-spin"></div><h3>${how.host ? 'Room code' : how.join ? 'Joining…' : 'Finding an opponent…'}</h3>${how.host ? `<div class="bg-code">${how.host}</div><p>Ask your friend to open ${g.name} → Play online and enter this code. Bet: ${stake} coins.</p>` : how.quick ? `<p>Bet ${stake} coins. Keep this screen open until another player joins.</p>` : ''}<button class="btn" data-bg="online">Cancel</button></div>`;
+    if (!how.join && stake > Coins().get()) return online(id, 'Not enough points for that bet.');
+    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-spin"></div><h3>${how.host ? 'Room code' : how.join ? 'Joining…' : 'Finding an opponent…'}</h3>${how.host ? `<div class="bg-code">${how.host}</div><p>Ask your friend to open ${g.name} → Play online and enter this code. Bet: ${stake} points.</p>` : how.quick ? `<p>Bet ${stake} points. Keep this screen open until another player joins.</p>` : ''}<button class="btn" data-bg="online">Cancel</button></div>`;
     handle(id);
     searching = window.Arena.find({ game: id, stake, name, how }, (m) => { searching = null; startMatch(id, m); }, (msg) => { searching = null; online(id, msg); });
   }
   function startMatch(id, m) {
-    match = m; Coins().add(-m.stake);
+    match = m; Coins().add(-m.stake, 'Online match entry');
     play(id, -1);
     m.watch((why) => {
       if (match !== m || m.finished) return; m.finished = true; stop();
-      const back = why === 'left' ? m.stake * 2 : m.stake; Coins().add(back);
-      overlay(why === 'left' ? `${m.opp} left the game` : 'Connection lost', why === 'left' ? `You win ${back} coins` : 'Your bet was returned', why === 'left');
+      const back = why === 'left' ? reward(m.stake) : m.stake; Coins().add(back, why === 'left' ? 'Online match win' : 'Bet returned');
+      overlay(why === 'left' ? `${m.opp} left the game` : 'Connection lost', why === 'left' ? `You win ${back} points` : 'Your bet was returned', why === 'left');
     });
   }
   function overlay(title, line, win, mode = -1) {
@@ -94,7 +96,8 @@
       else if (b.dataset.bg === 'menu') menu(id);
       else if (b.dataset.bg === 'again') play(id, +b.dataset.i);
       else if (b.dataset.bg === 'online') online(id);
-      else if (b.dataset.bg === 'claim') { Coins().claim(); online(id, '500 coins added.'); }
+      else if (b.dataset.bg === 'claim') { Coins().claim(); online(id, '100 points added.'); }
+      else if (b.dataset.bg === 'free') { Coins().claim(); menu(id); }
       else if (b.dataset.bg === 'stake') { stake = +b.dataset.i; room.querySelectorAll('[data-bg=stake]').forEach((n) => n.classList.toggle('on', n === b)); }
       else if (b.dataset.bg === 'quick') seek(id, { quick: true });
       else if (b.dataset.bg === 'host') seek(id, { host: String(100000 + Math.floor(Math.random() * 900000)) });
@@ -103,9 +106,13 @@
     };
   }
   function play(id, mode) {
-    if (mode >= 0) leave();
+    if (mode >= 0) {
+      leave();
+      if (Coins().get() < ENTRY) { menu(id); room.querySelector('.bg-note').textContent = `You need ${ENTRY} points to play. Complete tasks to earn more.`; return; }
+      Coins().add(-ENTRY, 'Game entry');
+    }
     stop(); const g = G[id], me = session, net = mode < 0 ? match : null;
-    room.innerHTML = head(net ? `${g.name} · 🪙 ${net.stake * 2}` : g.name, net ? '' : '<button class="btn" data-bg="menu" aria-label="Game menu">↺</button>') + '<div class="bg-players"></div><canvas class="bg-board"></canvas><div class="bg-say" role="status"></div><div class="bg-row"></div>';
+    room.innerHTML = head(net ? `${g.name} · ⭐ ${reward(net.stake)}` : g.name, net ? '' : '<button class="btn" data-bg="menu" aria-label="Game menu">↺</button>') + '<div class="bg-players"></div><canvas class="bg-board"></canvas><div class="bg-say" role="status"></div><div class="bg-row"></div>';
     const canvas = room.querySelector('canvas.bg-board'), x = canvas.getContext('2d');
     const size = (ratio = 1) => {
       const w = Math.floor(Math.min(innerWidth - 20, 560, (innerHeight - 215) / ratio)), h = Math.floor(w * ratio), d = Math.min(2.5, devicePixelRatio || 1);
@@ -127,7 +134,9 @@
         const draw = winner < 0, iWon = !draw && ctx.mine(winner);
         const title = draw ? 'Draw' : names[winner] === 'You' ? 'You win!' : `${names[winner]} wins!`;
         let line = '';
-        if (net) { net.finished = true; if (draw) Coins().add(net.stake); else if (iWon) Coins().add(net.stake * 2); line = draw ? 'Your bet was returned' : iWon ? `+${net.stake * 2} coins` : `You lost ${net.stake} coins`; net.end(false); }
+        if (net) { net.finished = true; if (draw) Coins().add(net.stake, 'Bet returned'); else if (iWon) Coins().add(reward(net.stake), 'Online match win'); line = draw ? 'Your bet was returned' : iWon ? `+${reward(net.stake)} points` : `You lost ${net.stake} points`; net.end(false); }
+        else if (kind === 'ai' && draw) { Coins().add(ENTRY, 'Entry returned'); line = 'Your entry was returned'; }
+        else if (kind === 'ai' && iWon) { if (Coins().wonToday() + PRIZE <= DAILY_WIN) { Coins().add(PRIZE, 'Win against computer'); line = `+${PRIZE} points`; } else line = 'Daily winning limit against the computer reached'; }
         overlay(title, line, !draw && (kind === 'duo' || typeof kind === 'number' || iWon), mode);
       },
       later: (f, ms) => { const t = setTimeout(() => me === session && f(), ms); cleanup.push(() => clearTimeout(t)); },

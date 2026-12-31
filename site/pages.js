@@ -70,11 +70,11 @@
   VIEWS.points = () => {
     const S = X.S, total = X.points();
     return `<div class="pointpg"><div class="head"><h1>Point Center</h1>${link('tasks', 'Earn points', 'pri')}</div>
-      <section class="orb"><div class="orb-core"><b>${num(total)}</b><span>task points</span></div><p>Points have no cash value and are separate from your wallet balance.</p></section>
+      <section class="orb"><div class="orb-core"><b>${num(total)}</b><span>points</span></div><p>Points have no cash value and are separate from your wallet balance. Game entry uses points and wins add them.</p></section>
       ${sh('THREE PATHS', 'Ways to earn')}
       <div class="paths">${[['tasks', 'Daily tasks', 'Check in and complete today’s list.', I.tasks, '#38e1ff'], ['missions', 'Missions', 'Reach a goal and claim it once.', I.missions, '#43f5a8'], ['games', 'Arcade', 'Practice freely; verified wins pay capped points, counted separately.', I.games, '#ff7ac8']].map(([href, h, d, ic, c]) => `<a href="#${href}" style="--c:${c}"><i>${P(ic)}</i><div><b>${h}</b><span>${d}</span></div><em>→</em></a>`).join('')}</div>
       ${sh('STATEMENT', 'History')}
-      ${S.ledger.length ? `<ol class="timeline">${S.ledger.slice().reverse().map((l) => `<li class="ev points"><i>${P(I.points)}</i><div><b>${esc(l.reason)}</b><span>${when(l.at)}</span></div><em>+${l.points}</em></li>`).join('')}</ol>` : empty('No points yet. Your first check-in is waiting.', 'tasks', 'Check in')}</div>`;
+      ${S.ledger.length ? `<ol class="timeline">${S.ledger.slice().reverse().map((l) => `<li class="ev points"><i>${P(I.points)}</i><div><b>${esc(l.reason)}</b><span>${when(l.at)}</span></div><em>${l.points > 0 ? '+' : ''}${l.points}</em></li>`).join('')}</ol>` : empty('No points yet. Your first check-in is waiting.', 'tasks', 'Check in')}</div>`;
   };
 
   // ---------- NFT Studio ----------

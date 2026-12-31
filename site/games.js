@@ -9,12 +9,12 @@
   const unlocked = (id, l) => l === 1 || !!prog(id, l - 1)?.stars;
   const awards = (id) => { const won = (l) => !!prog(id, l)?.stars; return [['First victory', won(1)], ['Perfect run', Array.from({ length: 10 }, (_, i) => prog(id, i + 1)?.stars).includes(3)], ['Halfway hero', won(5)], ['Grand master', won(10)]]; };
   const chips = (id) => `<div class="awards">${awards(id).map(([n, ok]) => `<span class="pill ${ok ? 'ok' : 'off'}">${ok ? '★ ' : '☆ '}${n}</span>`).join('')}</div>`;
-  const points = () => `${num(arcade().points)} game points`;
+  const points = () => `${num(X.points())} points`;
 
   VIEWS.games = () => {
     queueMicrotask(() => document.querySelectorAll('canvas[data-cover]').forEach((c) => { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, -120); V[c.dataset.cover].cover(g, 4000); }));
     return head('Games', `<span class="pill wait">${points()}</span>`)
-      + `<p class="small mut">Practice game points only: no cash value, not redeemable and separate from task points. Today ${arcade().today} of ${G.DAILY_CAP}.</p>
+      + `<p class="small mut">Each game costs 5 points to start and wins add points. Points have no cash value. Won today ${arcade().today} of ${G.DAILY_CAP}.</p>
       <div class="ghub">${IDS.map((id) => `<button type="button" class="gcard" data-act="playGame" data-arg="${id}" style="--c:${V[id].color}"><canvas data-cover="${id}" width="360" height="360" aria-hidden="true"></canvas><span class="gtag">${V[id].tag}</span><b>${V[id].name}</b><small>★ ${stars(id)} / ${G.LEVELS[id] * 3}</small><i>PLAY</i></button>`).join('')}</div>`;
   };
 
@@ -96,7 +96,9 @@
     const o = G.setup(run.id, run.mode, run.level, Date.now());
     Object.assign(run, { opts: o, s: G.GAMES[run.id].new(o), vs: run.view.init(), log: [], parts: [], floats: [], shake: 0, acc: 0, saved: false });
   }
-  function start() { audio(); newState(); run.state = 'play'; panel(''); startMusic(run.view.music); run.cv.focus({ preventScroll: true }); }
+  function start() {
+    if (X.store.book) { if (X.points() < 5) return X.toast('You need 5 points to play. Complete a task first.'); X.store.book(-5, 'Arcade entry'); }
+    audio(); newState(); run.state = 'play'; panel(''); startMusic(run.view.music); run.cv.focus({ preventScroll: true }); }
   function pause() {
     if (run.state !== 'play') return;
     run.state = 'pause'; stopMusic();
@@ -131,7 +133,7 @@
       if (run !== me || run.state !== 'over') return;
       const last = run.level >= G.LEVELS[id];
       panel(`<h2 class="${s.won ? 'gold' : ''}">${s.won ? 'Victory!' : 'Game over'}</h2><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : ''}">★</span>`).join('')}</div><div class="total">${num(s.score)}</div>
-        ${earned ? `<p class="pill ok">+${earned} game points</p>` : ''}<p class="small mut">${esc(note)}</p>
+        ${earned ? `<p class="pill ok">+${earned} points</p>` : ''}<p class="small mut">${esc(note)}</p>
         ${s.won && mode === 'level' && !last ? btn('next', 'Next level', 'pri cta') : ''}${btn('start', s.won ? 'Play again' : 'Try again', s.won ? '' : 'pri cta')}${btn('menu', 'Choose level')}${btn('quit', 'Quit to Games')}`);
     };
     setTimeout(async () => {

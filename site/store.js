@@ -33,9 +33,15 @@ function localStore() {
   const award = (t) => d.ledger.push({ points: t.points, reason: t.title, at: Date.now() });
   return {
     mode: 'preview', testing,
+    // Points in and out (spending is a negative entry), and conversion into coins.
+    book(points, reason) { d.ledger.push({ points, reason, at: Date.now() }); save(); },
+    coins: () => d.coins || 0,
+    convert(points, coins) { d.coins = (d.coins || 0) + coins; this.book(-points, 'Converted to coins'); },
     // Challenge games run on the device in the preview. Points stay on this device.
     async startChallenge(game, difficulty) {
       const seed = 1 + Math.floor(Math.random() * 2 ** 30);
+      if (R.total(d.ledger) < 5) throw new Error('You need 5 points to play. Complete a task first.');
+      this.book(-5, 'Puzzle entry');
       this.run = { id: seed, game, difficulty, seed, at: Date.now() };
       return { id: seed, puzzle: C.create(game, difficulty, seed).open };
     },
@@ -48,7 +54,7 @@ function localStore() {
       let points = 0, capped = false;
       if (r.won) {
         const k = c.game + ':' + c.difficulty; (x.best[c.game] ||= {})[c.difficulty] = Math.max(x.best[c.game]?.[c.difficulty] || 0, r.score);
-        if (!x.paid[k]) { points = Math.min(C.POINTS[c.difficulty], C.CAP - x.today); if (points > 0) { x.paid[k] = 1; x.today += points; x.total += points; } else capped = true; }
+        if (!x.paid[k]) { points = Math.min(C.POINTS[c.difficulty], C.CAP - x.today); if (points > 0) { x.paid[k] = 1; x.today += points; x.total += points; this.book(points, 'Puzzle win'); } else capped = true; }
       }
       save(); return { ...r, points, capped };
     },
@@ -99,7 +105,7 @@ function localStore() {
       if (mode === 'level') { const p = ((gp.progress[game] ||= {})[key] ||= { stars: 0, best: 0 }); p.stars = Math.max(p.stars, r.stars); p.best = Math.max(p.best, r.score); }
       let points = 0, capped = false;
       const id = game + ':' + key;
-      if (r.won && !gp.paid[id]) { points = Math.min(mode === 'daily' ? G.DAILY_POINTS : G.REWARD[opts.level - 1], G.DAILY_CAP - gp.today); if (points > 0) { gp.paid[id] = points; gp.today += points; gp.total += points; } else capped = true; }
+      if (r.won && !gp.paid[id]) { points = Math.min(mode === 'daily' ? G.DAILY_POINTS : G.REWARD[opts.level - 1], G.DAILY_CAP - gp.today); if (points > 0) { gp.paid[id] = points; gp.today += points; gp.total += points; this.book(points, 'Arcade win'); } else capped = true; }
       (d.runs ||= []).unshift({ game, mode, key, level: opts.level, score: r.score, won: r.won, at: Date.now() }); d.runs = d.runs.slice(0, 60);
       save(); return { score: r.score, won: r.won, points, capped };
     },
