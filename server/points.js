@@ -1,60 +1,73 @@
+// Tasks and the points ledger. Every award has a unique reference per account, so nothing pays twice.
 const R = require('../core/tasks');
-const { tx } = require('./db');
-const fail = (code, m) => { const e = new Error(m); e.code = code; throw e; };
-function init(db) {
-  db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, createdAt INTEGER NOT NULL, seenAt INTEGER NOT NULL, verifiedAt INTEGER);
-  CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, body TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS completions(id INTEGER PRIMARY KEY, user TEXT NOT NULL, task TEXT NOT NULL, period TEXT NOT NULL, status TEXT NOT NULL, proof TEXT, at INTEGER NOT NULL, reviewedBy TEXT);
-  CREATE UNIQUE INDEX IF NOT EXISTS one_open ON completions(user,task,period) WHERE status!='rejected';
-  CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, user TEXT NOT NULL, completion INTEGER NOT NULL UNIQUE, points INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
-  if (!db.prepare('SELECT 1 FROM tasks').get()) R.DEFAULTS.forEach((t) => saveTask(db, t));
-  R.DEFAULTS.filter((t) => t.verify === 'auto').forEach((t) => { if (!db.prepare('SELECT 1 FROM tasks WHERE id=?').get(t.id)) saveTask(db, t); });
-}
+const Settings = require('./settings');
+const { notify, audit } = require('./notify');
+const { fail } = require('./db');
+const dayStart = (now) => Date.parse(R.day(now));
 // Automatic missions are checked against the server's own records, never against the client.
+const count = async (db, sql, ...a) => (await db.one(sql, ...a)).n;
 const METRICS = {
-  verified: (db, u) => (db.prepare('SELECT verifiedAt FROM users WHERE id=?').get(u)?.verifiedAt ? 1 : 0),
-  seats: (db, u) => db.prepare('SELECT COUNT(*) n FROM entries WHERE wallet=? AND walletVerified=1').get(u).n,
-  checkins: (db, u) => db.prepare("SELECT COUNT(*) n FROM completions WHERE user=? AND task='checkin' AND status='done'").get(u).n,
-  referrals: (db, u) => db.prepare('SELECT COUNT(*) n FROM referrals WHERE referrer=? AND qualifiedAt IS NOT NULL').get(u).n,
+  verified: async (db, u) => ((await db.one('SELECT verifiedAt FROM users WHERE id=?', u))?.verifiedAt ? 1 : 0),
+  seats: (db, u) => count(db, 'SELECT COUNT(*) AS n FROM entries WHERE userId=? AND walletVerified=1', u),
+  checkins: (db, u) => count(db, "SELECT COUNT(*) AS n FROM completions WHERE userId=? AND task='checkin' AND status='done'", u),
+  referrals: (db, u) => count(db, 'SELECT COUNT(*) AS n FROM referrals WHERE referrer=? AND qualifiedAt IS NOT NULL', u),
 };
-function saveTask(db, t) {
-  if (!/^[a-z0-9-]{1,40}$/.test(t.id || '') || !t.title || !Number.isInteger(t.points) || t.points < 0) fail('BAD_TASK', 'A task needs an id, a title and whole-number points.');
-  if (t.verify === 'auto' && (!METRICS[t.metric] || !Number.isInteger(t.goal) || t.goal < 1)) fail('BAD_TASK', 'An automatic mission needs a known measure and a goal.');
-  if (!['daily', 'social', 'special', 'mission'].includes(t.group) || !['checkin', 'review', 'auto'].includes(t.verify)) fail('BAD_TASK', 'Unknown task group or verification method.');
-  db.prepare('INSERT INTO tasks VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(t.id, JSON.stringify(t));
+async function saveTask(db, t) {
+  const tiers = await Settings.get(db, 'rewardTiers');
+  const bad = (m) => fail('BAD_TASK', m, 400);
+  if (!/^[a-z0-9-]{1,40}$/.test(t.id || '') || !t.title) bad('A task needs an id and a title.');
+  if (!['daily', 'social', 'special', 'mission'].includes(t.group) || !['checkin', 'review', 'auto'].includes(t.verify)) bad('Unknown task group or verification method.');
+  if (!tiers[t.tier]) bad('Choose a difficulty: small, normal, difficult or special.');
+  const [lo, hi] = tiers[t.tier];
+  if (!Number.isInteger(t.points) || t.points < lo || t.points > hi) bad(`A ${t.tier} task pays ${lo} to ${hi} points.`);
+  if (t.verify === 'auto' && (!METRICS[t.metric] || !Number.isInteger(t.goal) || t.goal < 1)) bad('An automatic mission needs a known measure and a goal.');
+  await db.run('INSERT INTO tasks(id,body) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body', t.id, JSON.stringify(t));
 }
-const tasks = (db) => db.prepare('SELECT body FROM tasks').all().map((r) => JSON.parse(r.body));
-// The verified wallet address is the account.
-const upsertUser = (db, id, now = Date.now()) => db.prepare('INSERT INTO users(id,createdAt,seenAt) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET seenAt=excluded.seenAt').run(id, now, now);
-const award = (db, user, completion, task, now) => db.prepare('INSERT INTO ledger(user,completion,points,reason,at) VALUES(?,?,?,?,?)').run(user, completion, task.points, task.title, now);
+const tasks = async (db) => (await db.all('SELECT body FROM tasks')).map((r) => JSON.parse(r.body));
+const init = async (db) => { if (!(await db.one('SELECT 1 FROM tasks LIMIT 1'))) for (const t of R.DEFAULTS) await saveTask(db, t); };
+// Returns false when this reference was already paid.
+const award = async (db, userId, ref, points, reason, now = Date.now()) => !!(await db.run('INSERT INTO ledger(userId,ref,points,reason,at) VALUES(?,?,?,?,?) ON CONFLICT(userId,ref) DO NOTHING', userId, ref, points, reason, now));
+const earned = async (db, userId, prefix, since) => count(db, 'SELECT COALESCE(SUM(points),0) AS n FROM ledger WHERE userId=? AND ref LIKE ? AND at>=?', userId, prefix + '%', since);
 // Nothing is awarded on a click: check-in is dated by the server, everything else waits for review.
-async function submit(db, user, taskId, proofText, { now = Date.now() } = {}) {
-  const t = tasks(db).find((x) => x.id === taskId);
+async function submit(db, userId, taskId, proofText, { now = Date.now() } = {}) {
+  const t = (await tasks(db)).find((x) => x.id === taskId);
   if (!t || !R.live(t, now)) fail('NOT_LIVE', 'This task is not open.');
+  const proof = String(proofText || '').trim().slice(0, 500);
   let status = 'pending';
   if (t.verify === 'checkin') status = 'done';
-  if (t.verify === 'auto') { if (METRICS[t.metric](db, user) < t.goal) fail('NOT_REACHED', 'This mission is not complete yet.'); status = 'done'; }
-  if (t.verify === 'review' && !String(proofText || '').trim()) fail('NO_PROOF', 'Add your proof before submitting.');
-  return tx(db, () => {
-    let id;
-    try { id = db.prepare('INSERT INTO completions(user,task,period,status,proof,at) VALUES(?,?,?,?,?,?)').run(user, t.id, R.period(t, now), status, String(proofText || '').slice(0, 500), now).lastInsertRowid; }
-    catch (e) { fail('DUPLICATE', 'You have already completed or submitted this task.'); }
-    if (status === 'done') award(db, user, id, t, now);
-    return { status };
-  });
+  if (t.verify === 'auto') { if ((await METRICS[t.metric](db, userId)) < t.goal) fail('NOT_REACHED', 'This mission is not complete yet.'); status = 'done'; }
+  if (t.verify === 'review' && proof.length < 3) fail('NO_PROOF', 'Add your proof before submitting.');
+  const cap = await Settings.get(db, 'dailyTaskCap');
+  return db.tx(async (tx) => {
+    if (status === 'done' && (await earned(tx, userId, 'task:', dayStart(now))) + t.points > cap) fail('DAILY_CAP', 'You have reached today’s task reward limit. Claim this one tomorrow.');
+    const period = R.period(t, now);
+    if (await tx.one("SELECT 1 FROM completions WHERE userId=? AND task=? AND period=? AND status<>'rejected'", userId, t.id, period)) fail('DUPLICATE', 'You have already completed or submitted this task.');
+    if (t.verify === 'review' && (await tx.one("SELECT 1 FROM completions WHERE task=? AND period=? AND lower(proof)=lower(?) AND status<>'rejected'", t.id, period, proof))) fail('PROOF_USED', 'That proof has already been used by another submission.');
+    await tx.run('INSERT INTO completions(userId,task,period,status,proof,points,at) VALUES(?,?,?,?,?,?,?)', userId, t.id, period, status, t.verify === 'review' ? proof : '', t.points, now);
+    if (status === 'done') await award(tx, userId, `task:${t.id}:${period}`, t.points, t.title, now);
+    return { status, points: status === 'done' ? t.points : 0 };
+  }, 'points:' + userId);
 }
-function review(db, actor, id, approve, now = Date.now()) {
-  tx(db, () => {
-    const c = db.prepare("SELECT * FROM completions WHERE id=? AND status='pending'").get(id) || fail('NOT_PENDING', 'Nothing to review.');
-    db.prepare('UPDATE completions SET status=?, reviewedBy=? WHERE id=?').run(approve ? 'done' : 'rejected', actor, id);
-    if (approve) award(db, c.user, c.id, tasks(db).find((t) => t.id === c.task), now);
-  });
+async function review(db, actor, id, approve, now = Date.now()) {
+  await db.tx(async (tx) => {
+    const c = (await tx.one("SELECT * FROM completions WHERE id=? AND status='pending'", id)) || fail('NOT_PENDING', 'Nothing to review.');
+    const t = (await tasks(tx)).find((x) => x.id === c.task);
+    await tx.run('UPDATE completions SET status=?, reviewedBy=? WHERE id=?', approve ? 'done' : 'rejected', actor, id);
+    // The amount shown when the member submitted is the amount paid.
+    if (approve) await award(tx, c.userId, `task:${c.task}:${c.period}`, c.points, t?.title || c.task, now);
+    await notify(tx, c.userId, 'task', approve ? `“${t?.title || c.task}” was approved: +${c.points} points.` : `“${t?.title || c.task}” was not approved. You can submit again.`);
+  }, 'review');
 }
-const forUser = (db, user) => ({
-  completions: db.prepare('SELECT task,period,status,at FROM completions WHERE user=? ORDER BY id').all(user),
-  ledger: db.prepare('SELECT points,reason,at FROM ledger WHERE user=? ORDER BY id').all(user),
+// Manual correction by an administrator, always with a reason and an audit record.
+async function adjust(db, actor, userId, points, reason) {
+  if (!Number.isInteger(points) || !points || Math.abs(points) > 10000 || !String(reason || '').trim()) fail('BAD_ADJUST', 'Give a whole number of points and a reason.', 400);
+  if (!(await db.one('SELECT 1 FROM users WHERE id=?', userId))) fail('NO_USER', 'No such user.', 404);
+  await award(db, userId, `admin:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, points, String(reason).slice(0, 200));
+  await audit(db, actor, 'points', { userId, points, reason });
+  await notify(db, userId, 'points', `${points > 0 ? '+' : ''}${points} points: ${String(reason).slice(0, 200)}`);
+}
+const forUser = async (db, userId) => ({
+  completions: await db.all('SELECT task,period,status,at FROM completions WHERE userId=? ORDER BY id', userId),
+  ledger: await db.all('SELECT points,reason,at FROM ledger WHERE userId=? ORDER BY id', userId),
 });
-const settings = (db) => Object.fromEntries(db.prepare('SELECT * FROM settings').all().map((r) => [r.key, JSON.parse(r.value)]));
-const setSetting = (db, k, v) => db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, JSON.stringify(v));
-module.exports = { init, saveTask, tasks, upsertUser, submit, review, forUser, settings, setSetting };
+module.exports = { init, saveTask, tasks, submit, review, adjust, award, earned, forUser, dayStart, METRICS };

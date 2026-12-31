@@ -1,16 +1,40 @@
-const { DatabaseSync } = require('node:sqlite');
-function open(path = ':memory:') {
-  const db = new DatabaseSync(path);
-  db.exec(`PRAGMA journal_mode=WAL;
-  CREATE TABLE IF NOT EXISTS slots(number INTEGER PRIMARY KEY, capacity INTEGER NOT NULL, filled INTEGER NOT NULL DEFAULT 0 CHECK(filled<=capacity), status TEXT NOT NULL, campaign TEXT, openedAt INTEGER, closedAt INTEGER);
-  CREATE TABLE IF NOT EXISTS entries(code TEXT PRIMARY KEY, wallet TEXT NOT NULL, slot INTEGER NOT NULL REFERENCES slots(number), campaign TEXT NOT NULL, entry TEXT NOT NULL, walletVerified INTEGER NOT NULL, registeredAt INTEGER NOT NULL, UNIQUE(slot,wallet), UNIQUE(slot,entry));
-  CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY, asset TEXT NOT NULL, units TEXT NOT NULL, txHash TEXT NOT NULL UNIQUE, verifiedBy TEXT NOT NULL, at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS allocations(id INTEGER PRIMARY KEY, slot INTEGER NOT NULL, asset TEXT NOT NULL, perEntry TEXT NOT NULL, total TEXT NOT NULL, status TEXT NOT NULL, approvedBy TEXT, at INTEGER NOT NULL, UNIQUE(slot,asset));
-  CREATE TABLE IF NOT EXISTS distributions(id INTEGER PRIMARY KEY, allocation INTEGER NOT NULL REFERENCES allocations(id), code TEXT NOT NULL REFERENCES entries(code), units TEXT NOT NULL, status TEXT NOT NULL, txHash TEXT, error TEXT, at INTEGER NOT NULL);
-  CREATE UNIQUE INDEX IF NOT EXISTS one_payment ON distributions(allocation,code) WHERE status='confirmed';
-  CREATE UNIQUE INDEX IF NOT EXISTS one_tx ON distributions(txHash,code,allocation) WHERE txHash IS NOT NULL;
-  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);`);
-  return db;
+// PostgreSQL access (Supabase, Neon, Render or any Postgres). Queries use ? placeholders.
+const { Pool, types } = require('pg');
+types.setTypeParser(20, Number); // bigint: timestamps and counts fit safely in a number
+types.setTypeParser(1700, Number);
+// Column names are camelCase; Postgres folds unquoted names to lower case, so quote them here.
+function prepare(sql) {
+  let n = 0;
+  return sql.split(/('(?:[^']|'')*')/).map((part, i) => (i % 2 ? part : part.replace(/(?<!")\b[a-z]+[A-Z]\w*\b(?!")/g, '"$&"').replace(/\?/g, () => '$' + ++n))).join('');
 }
-const tx = (db, fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
-module.exports = { open, tx };
+const api = (client) => {
+  const run = async (sql, ...p) => client.query(prepare(sql), p);
+  return {
+    all: async (sql, ...p) => (await run(sql, ...p)).rows,
+    one: async (sql, ...p) => (await run(sql, ...p)).rows[0],
+    run: async (sql, ...p) => (await run(sql, ...p)).rowCount,
+  };
+};
+function open(url, { schema, ssl } = {}) {
+  if (!url) throw new Error('DATABASE_URL is required. Create a PostgreSQL database and set its connection string.');
+  const local = /localhost|127\.0\.0\.1|host=%2F|@\/|host=\//.test(url);
+  const pool = new Pool({ connectionString: url, max: 10, ssl: ssl ?? (local ? false : { rejectUnauthorized: false }), options: schema ? `-c search_path=${schema}` : undefined });
+  return {
+    ...api(pool),
+    // Serialises writers that share a lock name, inside one transaction.
+    async tx(fn, lock) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        if (lock) await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lock]);
+        const r = await fn(api(c));
+        await c.query('COMMIT');
+        return r;
+      } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+    },
+    exec: (sql) => pool.query(prepare(sql)),
+    close: () => pool.end(),
+  };
+}
+const fail = (code, message, status = 409) => { throw Object.assign(new Error(message), { code, status, public: true }); };
+module.exports = { open, fail, prepare };
