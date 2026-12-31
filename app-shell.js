@@ -34,6 +34,7 @@
   view.addEventListener('animationend', (e) => { if (e.target === view) view.classList.remove('enter'); });
   document.addEventListener('click', (e) => { if (native && e.target.closest('.btn,.bottom a')) navigator.vibrate?.(8); });
   window.Capacitor?.Plugins?.App?.addListener('backButton', () => {
+    if (window.BoardRoom?.isOpen()) return window.BoardRoom.close();
     const open = document.getElementById('side')?.classList.contains('open');
     if (open) return document.getElementById('shade').click();
     if (location.hash && location.hash !== '#home') history.back(); else window.Capacitor.Plugins.App.exitApp();
