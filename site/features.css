@@ -60,3 +60,9 @@ textarea,input{max-width:100%}
   .glow,.iris{mix-blend-mode:normal;will-change:transform,opacity}
   .orbit,.bot .body{will-change:transform}
 }
+/* Campaigns and help */
+.camp{color:inherit;display:block;text-decoration:none}.camp h3{margin:8px 0 2px}.camp .row{gap:6px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}.filters *{margin:0}
+.risks{padding-left:18px}.risks li{margin:6px 0}.risks .high b{color:#ff8f9e}.risks .medium b{color:#ffc857}
+.wrap{overflow-wrap:anywhere}.msg{border-left:3px solid var(--line);padding-left:10px}.msg.team{border-color:#38e1ff}
+.camp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}

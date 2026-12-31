@@ -80,7 +80,7 @@ function create({ db, env, store, fetcher }) {
   async function remove(id) { const f = await get(id); if (f && storage) { await storage.remove(nameOf(f)); await db.run('DELETE FROM files WHERE id=?', id); } }
   async function serve(req, res, id, viewer) {
     const f = storage && /^[0-9a-f-]{36}$/.test(id) ? await get(id) : null;
-    if (!f || (!f.public && f.userId !== viewer?.id && viewer?.role !== 'admin')) { res.writeHead(404); return res.end(); }
+    if (!f || (!f.public && f.userId !== viewer?.id && !['admin', 'moderator'].includes(viewer?.role))) { res.writeHead(404); return res.end(); }
     return storage.serve(req, res, nameOf(f), f.mime, { 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cache-control': f.public ? 'public, max-age=3600' : 'private, no-store' });
   }
   return { ready: !!storage, kind: storage?.kind || null, save, get, read, remove, publish, serve, limit };

@@ -2,7 +2,8 @@
 
 - `site/`   the app. On static hosting it runs as a preview on the visitor's device.
 - `core/`   rules shared by the server and the preview (slots, tasks, games). Run `cp core/*.js site/` after editing.
-- `server/` API, PostgreSQL schema, accounts, wallet linking, community, video, AI studio, TON NFTs, admin.
+- `server/` API, PostgreSQL schema, accounts, wallet linking, campaigns and reward tracking, support, community, video, AI studio, TON NFTs, admin.
+- `scripts/backup.sh` database backup and restore notes.
 
 ## Run and test
     npm ci

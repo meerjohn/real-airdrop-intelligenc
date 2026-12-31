@@ -53,7 +53,7 @@ fs.mkdirSync(shots, { recursive: true });
   await step('register, confirm by email and sign in (phone)', () => join(phone, 'maker'));
   await step('register and sign in (desktop, administrator)', () => join(desk, 'boss'));
   await step('every page opens without errors or sideways scrolling', async () => {
-    for (const p of [phone, desk]) for (const r of ['home', 'discover', 'about', 'airdrops', 'slots', 'slot', 'tasks', 'wallet', 'verify', 'points', 'games', 'challenge?game=memory', 'studio', 'market', 'missions', 'profile', 'community', 'member', 'notifications', 'account', 'roadmap', 'faq', 'support', 'coin', 'install', 'nftpass', 'admin']) {
+    for (const p of [phone, desk]) for (const r of ['home', 'discover', 'about', 'airdrops', 'slots', 'slot', 'tasks', 'wallet', 'verify', 'points', 'games', 'challenge?game=memory', 'studio', 'market', 'missions', 'profile', 'community', 'member', 'notifications', 'account', 'roadmap', 'faq', 'support', 'coin', 'install', 'nftpass', 'admin', 'campaigns', 'campaign?id=999', 'myrewards', 'privacy', 'terms', 'risk']) {
       await p.to(r);
       const m = await p.evaluate(() => ({ w: document.documentElement.scrollWidth, v: innerWidth, broken: [...document.images].filter((i) => i.complete && i.getAttribute('src') && !i.naturalWidth).map((i) => i.src) }));
       assert.ok(m.w <= m.v, `${r} is ${m.w} wide on ${m.v}`); assert.deepEqual(m.broken, [], r);
@@ -102,10 +102,32 @@ fs.mkdirSync(shots, { recursive: true });
   });
   await step('admin panel: every section, task review and points', async () => {
     await desk.goto(origin + '/admin.html'); await desk.waitForSelector('nav.sections');
-    for (const k of ['users', 'points', 'tasks', 'games', 'referrals', 'videos', 'community', 'nfts', 'rewards', 'site', 'overview']) { await desk.click(`[data-a="go"][data-v="${k}"]`); await desk.waitForFunction((k) => document.querySelector(`[data-v="${k}"].pri`), k); }
+    for (const k of ['users', 'points', 'tasks', 'games', 'referrals', 'videos', 'community', 'nfts', 'rewards', 'site', 'campaigns', 'support', 'alerts', 'overview']) { await desk.click(`[data-a="go"][data-v="${k}"]`); await desk.waitForFunction((k) => document.querySelector(`[data-v="${k}"].pri`), k); }
     await desk.click('[data-a="go"][data-v="tasks"]'); await desk.locator('[data-a="ok"]').first().click(); await desk.waitForTimeout(400);
     await desk.screenshot({ path: shots + '/desk-admin.png', fullPage: true });
     await phone.to('points'); await phone.sees(/Follow us on X/);
+  });
+  await step('campaign: created, reviewed and published by the administrator; joined and tracked on the phone', async () => {
+    await desk.goto(origin + '/admin.html'); await desk.waitForSelector('nav.sections'); await desk.click('[data-a="go"][data-v="campaigns"]'); await desk.waitForSelector('#c-name');
+    for (const [k, v] of Object.entries({ name: 'Browser Test Quest', project: 'Sample Project', website: 'https://project.example', source: 'https://project.example/news' })) await desk.fill('#c-' + k, v);
+    await desk.fill('#c-summary', 'Used only by the automated browser test.'); await desk.click('[data-a="campSave"]');
+    await desk.click('[data-a="campMove"][data-v="under_verification"]'); await desk.waitForSelector('[data-v="verified"]');
+    for (const c of await desk.$$('.chk')) await c.check();
+    await desk.click('[data-a="campMove"][data-v="verified"]'); await desk.click('[data-a="campMove"][data-v="active"]'); await desk.waitForSelector('[data-v="completed"]');
+    await phone.to('campaigns'); await phone.sees(/Browser Test Quest/); await phone.screenshot({ path: shots + '/phone-campaigns.png' });
+    await phone.fill('#f-q', 'no such thing'); await phone.click('#camp-search button'); await phone.sees(/No campaign matches/);
+    await phone.fill('#f-q', 'quest'); await phone.click('#camp-search button'); await phone.sees(/Browser Test Quest/);
+    await phone.click('#camp-list a'); await phone.sees(/Join campaign/); await phone.act('campJoin'); await phone.sees(/Your progress/);
+    await phone.fill('#camp-proof', 'done it as maker'); await phone.act('campSubmit'); await phone.sees(/Update submission/);
+    await desk.click('[data-a="campPeople"]'); await desk.locator('[data-a="part"]', { hasText: 'Approve' }).click(); await desk.locator('[data-a="part"]', { hasText: 'Set reward' }).click(); await desk.waitForSelector('text=Record as sent');
+    await desk.screenshot({ path: shots + '/desk-campaigns.png', fullPage: true });
+    await phone.to('myrewards'); await phone.sees(/A test caption/); assert.match(await phone.text(), /Not sent/); await phone.screenshot({ path: shots + '/phone-myrewards.png' });
+  });
+  await step('support request and answer', async () => {
+    await phone.to('support'); await phone.fill('#t-subject', 'Question'); await phone.fill('#t-body', 'Where is my reward?'); await phone.act('ticketOpen'); await phone.sees(/Where is my reward/);
+    await desk.click('[data-a="go"][data-v="support"]'); await desk.waitForSelector('[data-a="answer"]'); await desk.locator('textarea').first().fill('We are checking.'); await desk.click('[data-a="answer"]'); await desk.waitForTimeout(400);
+    await desk.click('[data-a="go"][data-v="alerts"]'); await desk.waitForSelector('text=Signals to look into');
+    await phone.to('home'); await phone.to('support'); await phone.sees(/We are checking/);
   });
   await step('NFT screen is honest before a wallet is linked; wallet screen offers Tonkeeper', async () => {
     await phone.to('market'); await phone.sees(/TESTNET/); await phone.act('tab', 'market:2'); await phone.sees(/Connect your wallet first/);

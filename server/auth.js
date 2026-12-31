@@ -138,4 +138,4 @@ function create({ db, env, mail, secret }) {
   const sweep = async () => { for (const t of ['sessions', 'email_tokens', 'used_nonces']) await db.run(`DELETE FROM ${t} WHERE expiresAt<?`, Date.now()); };
   return { challenge, register, verifyEmail, resend, login, logout, userFor, forgot, reset, change, sweep };
 }
-module.exports = { create, hashPassword, checkPassword, POW_BITS };
+module.exports = { checkPassword, create, hashPassword, checkPassword, POW_BITS };

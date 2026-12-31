@@ -18,5 +18,10 @@
   },
   "devDependencies": {
     "@ton/sandbox": "^0.45.0"
+  },
+  "overrides": {
+    "@pinata/sdk": {
+      "axios": "^1.23.0"
+    }
   }
 }

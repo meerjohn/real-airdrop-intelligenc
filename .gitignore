@@ -2,3 +2,5 @@ node_modules
 *.sqlite*
 .env
 shots
+backups
+RAI_*.md

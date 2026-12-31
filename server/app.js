@@ -2,6 +2,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), zlib = require('node:zlib');
 const DB = require('./db'), { migrate } = require('./schema'), Auth = require('./auth'), Mail = require('./mail'), Wallet = require('./wallet'), Settings = require('./settings');
 const S = require('./slots'), T = require('./treasury'), P = require('./points'), Ref = require('./referrals'), G = require('./games'), Pay = require('./pay'), TON = require('./ton');
+const Campaigns = require('./campaigns'), Support = require('./support'), Privacy = require('./privacy');
 const Files = require('./files'), Social = require('./social'), Studio = require('./studio'), Nft = require('./nft'), Admin = require('./admin');
 
 // Public key of a deployed wallet, read from the chain.
@@ -29,7 +30,10 @@ async function createApp(opts = {}) {
   const social = Social.create({ db, files });
   const studio = Studio.create({ db, env, files, fetcher: opts.aiFetch });
   const nft = Nft.create({ db, env, files, chain: opts.chain });
-  const admin = Admin.create({ db, files, pay, nft });
+  const campaigns = Campaigns.create({ db, env, fetcher: opts.aiFetch });
+  const support = Support.create({ db });
+  const privacy = Privacy.create({ db, files, checkPassword: Auth.checkPassword });
+  const admin = Admin.create({ db, files, pay, nft, campaigns, support });
   await auth.sweep();
   const sweeper = setInterval(() => auth.sweep().catch(console.error), 3600000).unref();
 
@@ -80,7 +84,7 @@ async function createApp(opts = {}) {
   async function state(user) {
     const id = user?.id;
     return {
-      account: user ? { email: user.email, uid: user.uid, admin: user.role === 'admin', bio: user.bio || '' } : null,
+      account: user ? { email: user.email, uid: user.uid, admin: !!Admin.ROLES[user.role], bio: user.bio || '' } : null,
       user: { wallet: user?.wallet || null, verified: !!user?.verifiedAt },
       profile: user ? { uid: user.uid, code: user.code, username: user.username, fullName: user.fullName, avatar: user.avatar } : null,
       referral: await Ref.summary(db, id), arcade: await G.state(db, id), ...(await S.list(db)),
@@ -98,7 +102,8 @@ async function createApp(opts = {}) {
   const sameString = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
   async function api(req, res, url, send) {
-    const ip = clientIp(req), route = req.method + ' ' + url.pathname.slice(4), q = url.searchParams;
+    // Stored and compared only as a keyed fingerprint, never as the address itself.
+    const ip = crypto.createHmac('sha256', secret).update(clientIp(req)).digest('base64url').slice(0, 22), route = req.method + ' ' + url.pathname.slice(4), q = url.searchParams;
     limit('ip:' + ip, 300);
     const writing = req.method !== 'GET' && req.method !== 'HEAD';
     // Cross-site requests are refused: the browser states the origin of every write.
@@ -132,12 +137,14 @@ async function createApp(opts = {}) {
     if (url.pathname.startsWith('/api/admin/')) {
       // Either a signed-in administrator account or the ADMIN_TOKEN held by the owner.
       const bearer = String(req.headers.authorization || '').replace(/^Bearer /, '');
-      let actor = null;
-      if (user?.role === 'admin') actor = user.email;
-      else if (bearer && env.ADMIN_TOKEN && env.ADMIN_TOKEN.length >= 24) { limit('admin:' + ip, 120); if (sameString(bearer, env.ADMIN_TOKEN)) actor = 'owner-token'; }
+      let actor = null, role = null;
+      if (user && Admin.ROLES[user.role]) { actor = user.email; role = user.role; }
+      else if (bearer && env.ADMIN_TOKEN && env.ADMIN_TOKEN.length >= 24) { limit('admin:' + ip, 120); if (sameString(bearer, env.ADMIN_TOKEN)) { actor = 'owner-token'; role = 'admin'; } }
       if (!actor) DB.fail('FORBIDDEN', 'Not authorised.', 401);
       const name = url.pathname.slice(11), table = req.method === 'GET' ? admin.GET : admin.POST;
+      if (name === 'me' && req.method === 'GET') return send(200, { role, can: Admin.ROLES[role] });
       if (!Object.hasOwn(table, name)) DB.fail('NOT_FOUND', 'Not found.', 404);
+      if (role !== 'admin' && !Admin.ROLES[role].includes(name)) DB.fail('FORBIDDEN', 'Your role does not allow this.', 403);
       if (req.method === 'GET') return send(200, await table[name](String(q.get('q') || '').toLowerCase()));
       return send(200, (await table[name](actor, body)) || {});
     }
@@ -150,6 +157,8 @@ async function createApp(opts = {}) {
     if (route === 'GET /people') return send(200, await social.people(user?.id, q.get('q')));
     if (route === 'GET /profiles') return send(200, await social.profile(q.get('uid'), user?.id));
     if (route === 'GET /nfts') return send(200, await nft.market(user));
+    if (route === 'GET /campaigns') return send(200, await campaigns.list(Object.fromEntries(q)));
+    if (route === 'GET /campaigns/detail') return send(200, await campaigns.detail(q.get('id'), user));
     if (route === 'POST /videos/share') { await social.share(body.id); return send(200, {}); }
 
     if (!user) DB.fail('SIGN_IN', 'Sign in first.', 401);
@@ -187,6 +196,14 @@ async function createApp(opts = {}) {
     if (route === 'GET /notifications') return send(200, await social.notifications(user.id));
     if (route === 'POST /notifications/read') { await social.read(user.id); return send(200, {}); }
 
+    if (route === 'GET /campaigns/mine') return send(200, await campaigns.mine(user.id));
+    if (route === 'POST /campaigns/join') return send(201, await campaigns.join(user, body.id));
+    if (route === 'POST /campaigns/submit') return send(200, await campaigns.submit(user, body.id, body.proof));
+    if (route === 'GET /support') return send(200, await support.mine(user.id));
+    if (route === 'POST /support') return send(201, await support.open(user, body));
+    if (route === 'POST /support/reply') return send(200, await support.reply(user, body));
+    if (route === 'GET /account/export') { limit('export:' + user.id, 3); return send(200, await privacy.exportData(user)); }
+    if (route === 'POST /account/delete') { limit('auth:' + ip, 20); await privacy.remove(user, body.password); setCookie(res, '', 0); return send(200, {}); }
     if (route === 'GET /studio') return send(200, await studio.state(user.id));
     if (route === 'POST /studio/generate') { limit('ai:' + user.id, 4); return send(201, await studio.generate(user, body)); }
     if (route === 'POST /nfts/mint') return send(201, await nft.mint(user, body));

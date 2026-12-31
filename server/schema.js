@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS collections(userId TEXT NOT NULL, wallet TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS nfts(id BIGSERIAL PRIMARY KEY, userId TEXT NOT NULL, ownerWallet TEXT NOT NULL, collection TEXT NOT NULL, itemIndex INTEGER NOT NULL, address TEXT NOT NULL UNIQUE, file TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL, createdAt BIGINT NOT NULL, mintedAt BIGINT, UNIQUE(collection,itemIndex));
 CREATE TABLE IF NOT EXISTS sales(id BIGSERIAL PRIMARY KEY, nft BIGINT NOT NULL REFERENCES nfts(id), sellerWallet TEXT NOT NULL, address TEXT NOT NULL UNIQUE, priceNano TEXT NOT NULL, createdAt BIGINT NOT NULL, status TEXT NOT NULL, buyerWallet TEXT, closedAt BIGINT);
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_sale ON sales(nft) WHERE status IN ('pending','listed');
+CREATE TABLE IF NOT EXISTS campaigns(id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, project TEXT NOT NULL, ecosystem TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, instructions TEXT NOT NULL,
+  reward TEXT NOT NULL, website TEXT NOT NULL, source TEXT NOT NULL, rewardPool TEXT NOT NULL DEFAULT '', startsAt BIGINT, endsAt BIGINT, state TEXT NOT NULL DEFAULT 'pending_review', verifiedAt BIGINT, publicNote TEXT NOT NULL DEFAULT '',
+  risks TEXT NOT NULL DEFAULT '[]', aiReview TEXT, demo INTEGER NOT NULL DEFAULT 0, createdBy TEXT NOT NULL, createdAt BIGINT NOT NULL, updatedAt BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS verifications(id BIGSERIAL PRIMARY KEY, campaign BIGINT NOT NULL REFERENCES campaigns(id), reviewer TEXT NOT NULL, decision TEXT NOT NULL, checks TEXT NOT NULL, note TEXT NOT NULL, at BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS participations(id BIGSERIAL PRIMARY KEY, campaign BIGINT NOT NULL REFERENCES campaigns(id), userId TEXT NOT NULL, wallet TEXT, proof TEXT NOT NULL DEFAULT '', eligibility TEXT NOT NULL DEFAULT 'pending', verification TEXT NOT NULL DEFAULT 'not_submitted',
+  reward TEXT NOT NULL DEFAULT 'none', amount TEXT NOT NULL DEFAULT '', distribution TEXT NOT NULL DEFAULT 'not_sent', txHash TEXT, note TEXT NOT NULL DEFAULT '', joinedAt BIGINT NOT NULL, updatedAt BIGINT NOT NULL, UNIQUE(campaign,userId), UNIQUE(campaign,wallet));
+CREATE TABLE IF NOT EXISTS tickets(id BIGSERIAL PRIMARY KEY, userId TEXT NOT NULL, subject TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', createdAt BIGINT NOT NULL, updatedAt BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS ticket_messages(id BIGSERIAL PRIMARY KEY, ticket BIGINT NOT NULL REFERENCES tickets(id), author TEXT NOT NULL, body TEXT NOT NULL, at BIGINT NOT NULL);
 `;
 // Hosts such as Supabase expose tables through a public API. Row level security with no policy closes that
 // route; the server connects as the table owner and is not affected.

@@ -11,3 +11,4 @@ td,th{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-a
 video,td img{width:120px;max-height:160px;border-radius:8px;object-fit:cover}
 #toast{bottom:20px}
 body{background:#050818;color:#eef1ff}
+input[type=checkbox]{width:auto;margin-right:6px}textarea{min-height:70px}
