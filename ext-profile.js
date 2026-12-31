@@ -28,7 +28,7 @@
   // ---------- overview ----------
   function week(S) {
     const day = 864e5, now = Date.now();
-    const days = Array.from({ length: 7 }, (_, i) => { const k = new Date(now - (6 - i) * day).toISOString().slice(0, 10); return { k, v: S.ledger.filter((l) => new Date(l.at).toISOString().slice(0, 10) === k).reduce((a, l) => a + l.points, 0) }; });
+    const days = Array.from({ length: 7 }, (_, i) => { const k = new Date(now - (6 - i) * day).toISOString().slice(0, 10); return { k, v: S.ledger.filter((l) => l.points > 0 && new Date(l.at).toISOString().slice(0, 10) === k).reduce((a, l) => a + l.points, 0) }; });
     const max = Math.max(10, ...days.map((d) => d.v)), sum = days.reduce((a, d) => a + d.v, 0);
     return panel('LAST 7 DAYS', 'Points momentum', `<div class="chart" role="img" aria-label="${sum} task points in the last seven days">${days.map((d) => `<div><b>${d.v || ''}</b><i style="height:${Math.max(3, (d.v / max) * 100)}%"></i><span>${new Date(d.k).toLocaleDateString('en-GB', { weekday: 'narrow', timeZone: 'UTC' })}</span></div>`).join('')}</div><p class="small mut">${sum ? num(sum) + ' task points earned this week.' : 'Your task points will appear here day by day.'}</p>`);
   }
@@ -72,7 +72,7 @@
   function history(S) {
     const preview = X.store.mode === 'preview', f = tab.hist || 'all';
     const items = [
-      ...S.ledger.map((l) => ({ k: 'points', at: l.at, title: esc(l.reason), sub: 'Task points', value: '+' + l.points })),
+      ...S.ledger.map((l) => ({ k: 'points', at: l.at, title: esc(l.reason), sub: 'Points', value: (l.points > 0 ? '+' : '') + l.points })),
       ...S.completions.filter((c) => c.status === 'done' && ['mission', 'special'].includes(S.tasks.find((k) => k.id === c.task)?.group)).map((c) => ({ k: 'mission', at: c.at, title: esc(titleOf(S, c.task)), sub: 'Completed', value: '✓' })),
       ...S.rewards.map((r) => ({ k: 'money', at: r.at || r.createdAt, title: esc(r.asset) + ' reward · slot ' + r.slot, sub: esc(r.status), value: esc(r.units) })),
       ...(S.payments || []).map((q) => ({ k: 'money', at: q.createdAt, title: 'Joining fee · slot ' + q.slot, sub: esc(q.status) + ' · ' + esc(q.txHash || 'no transaction'), value: X.gram(q.nano) })),

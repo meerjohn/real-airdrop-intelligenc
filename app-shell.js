@@ -3,6 +3,7 @@
   const APK = 'https://github.com/meerjohn/real-airdrop-intelligenc/releases/download/android-test/RealAirdropIntelligence-test.apk';
   // inside the Android app the page is served from https://localhost with no port
   const native = !!window.Capacitor?.isNativePlatform?.() || (location.hostname === 'localhost' && !location.port && /android/i.test(navigator.userAgent));
+  if (native) document.documentElement.classList.add('native');
   const view = document.getElementById('view'), splash = document.getElementById('splash');
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
