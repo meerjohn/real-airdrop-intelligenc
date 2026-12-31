@@ -160,7 +160,7 @@ test('community and Discover: upload, review, play with ranges, like, comment, f
     await s.admin('POST /api/admin/content', { kind: 'post', id: post.id, action: 'remove' });
     assert.equal((await b.call('GET /api/posts')).body.items.length, 0);
     const profile = (await b.call('GET /api/profiles?uid=' + a.uid)).body;
-    assert.deepEqual([profile.followers, profile.videos, profile.following, profile.email], [1, 1, true, undefined]);
+    assert.deepEqual([profile.followers, profile.videos, profile.following, profile.email, profile.fullName], [1, 1, true, undefined, undefined]);
     assert.equal((await b.call('GET /api/people?q=')).body.length, 1);
     await a.call('POST /api/remove', { kind: 'video', id: up.id });
     assert.equal((await anon.call('GET ' + mine.file)).status, 404);

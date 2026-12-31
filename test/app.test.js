@@ -15,6 +15,10 @@ const seat = (db, id, slot, w = 'w-' + id) => S.register(db, { userId: id, walle
 test('column names keep their capitals and text in quotes is left alone', () => {
   assert.equal(DB.prepare("SELECT userId FROM a WHERE b='userId ?' AND createdAt>?"), "SELECT \"userId\" FROM a WHERE b='userId ?' AND \"createdAt\">$1");
 });
+test('every table has row level security, so a hosted database API cannot read them', withDb(async (db) => {
+  const open = await db.all("SELECT relname FROM pg_class WHERE relkind='r' AND relnamespace=current_schema()::regnamespace AND NOT relrowsecurity");
+  assert.deepEqual(open, []);
+}));
 test('ten slots stay open; a full one closes and the next number opens', () => {
   const st = E.create(Date.UTC(2026, 11, 31), 2);
   assert.equal(E.visible(st).length, 10);

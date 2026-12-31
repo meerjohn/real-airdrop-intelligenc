@@ -6,7 +6,8 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test --test-concurrency=1 test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:browser": "node test/browser.js"
   },
   "dependencies": {
     "@ton-community/assets-sdk": "^0.0.5",

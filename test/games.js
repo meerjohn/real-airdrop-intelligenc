@@ -40,10 +40,10 @@ srv.listen(8792, async () => {
     const moves = await p.evaluate(() => { const A = window.AirdropArcade, s = A.GAMES.sort.new(A.setup('sort', 'level', 1, Date.now())); return A.solve(s.tubes, 60000); });
     for (const [x, y] of moves) { await p.keyboard.press('Digit' + (x + 1) % 10); await p.keyboard.press('Digit' + (y + 1) % 10); }
     await p.waitForTimeout(1200); const end = await p.innerText('.arc-over');
-    check(/Victory/.test(end) && /\+5 game points/.test(end), tag0(name) + ' victory pays 5: ' + end.replace(/\n/g, ' '));
+    check(/Victory/.test(end) && /\+2 game points/.test(end), tag0(name) + ' victory pays 2: ' + end.replace(/\n/g, ' '));
     await p.screenshot({ path: `${shots}/${name}-victory.png` });
     await p.click('[data-cmd="menu"]'); check(await p.locator('.lvls button[disabled]').count() === 8, name + ' level 2 unlocked');
-    await p.goBack(); await p.waitForTimeout(400); check(await p.locator('.arc').count() === 0, name + ' back button closes game'); check(/5 game points/.test(await p.innerText('#view')), name + ' hub shows points');
+    await p.goBack(); await p.waitForTimeout(400); check(await p.locator('.arc').count() === 0, name + ' back button closes game'); check(/2 game points/.test(await p.innerText('#view')), name + ' hub shows points');
     // A lost game: the Rush car left alone crashes out.
     await p.click('[data-arg="rush"]'); await p.waitForSelector('[data-cmd="start"]'); await p.click('[data-cmd="start"]'); await p.waitForSelector('.stars', { timeout: 60000 });
     check(/Game over|Victory/.test(await p.innerText('.arc-over')), name + ' rush ends'); await p.screenshot({ path: `${shots}/${name}-over.png` });

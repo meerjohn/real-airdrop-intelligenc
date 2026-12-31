@@ -1,15 +1,24 @@
-# Full application with server and admin dashboard. The disk keeps the database between deployments.
+# Server, API and app in one service. Data lives in PostgreSQL and object storage, not on this machine.
 services:
   - type: web
     name: real-airdrop-intelligence
     runtime: docker
-    plan: starter
-    healthCheckPath: /api/slots
-    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    plan: free   # sleeps when idle; a paid plan is a separate decision
+    healthCheckPath: /api/health
     envVars:
-      - { key: APP_DOMAIN, sync: false }
+      - { key: NODE_ENV, value: production }
+      - { key: CLIENT_IP_HEADER, value: cf-connecting-ip }
+      - { key: APP_URL, sync: false }
+      - { key: DATABASE_URL, sync: false }
       - { key: SESSION_SECRET, generateValue: true }
       - { key: ADMIN_TOKEN, generateValue: true }
-      - { key: PAYMENTS_ENABLED, value: "false" }
+      - { key: ADMIN_EMAILS, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_KEY, sync: false }
+      - { key: OPENAI_API_KEY, sync: false }
+      - { key: TONCENTER_KEY, sync: false }
       - { key: TREASURY_ADDRESS, sync: false }
       - { key: TON_NETWORK, value: testnet }
+      - { key: PAYMENTS_ENABLED, value: "false" }

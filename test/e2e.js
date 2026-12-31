@@ -1,13 +1,13 @@
 // Browser test of the app, desktop and phone, in preview mode and against the real server.
 const { chromium } = require('playwright'), http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const site = path.join(__dirname, '../site'), shots = process.env.SHOTS || '/tmp';
-const statics = http.createServer((q, r) => { const f = path.join(site, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }[path.extname(f)] }); r.end(fs.readFileSync(f)); });
+const statics = http.createServer((q, r) => { const f = path.join(site, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }[path.extname(f)] }); r.end(fs.readFileSync(f)); });
 let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } };
 (async () => {
   await new Promise((r) => statics.listen(8790, r)); const b = await chromium.launch();
   for (const [name, vp] of [['desktop', { width: 1366, height: 860 }], ['mobile', { width: 390, height: 844 }]]) {
     const p = await b.newPage({ viewport: vp, hasTouch: name === 'mobile' }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    const url = 'http://localhost:8790/'; await p.route(/fonts.googleapis|coingecko/, (r) => r.abort()); p.on('console', (m) => m.type() === 'error' && console.log('console', m.text())); await p.goto(url); await p.waitForTimeout(1500); console.log('boot', errs, (await p.innerText('#view')).slice(0, 80)); await p.waitForSelector('#view h1');
+    const url = 'http://localhost:8790/?test=1'; await p.route(/fonts.googleapis|coingecko/, (r) => r.abort()); p.on('console', (m) => m.type() === 'error' && console.log('console', m.text())); await p.goto(url); await p.waitForTimeout(1500); console.log('boot', errs, (await p.innerText('#view')).slice(0, 80)); await p.waitForSelector('#view h1');
     const act = (a, arg) => p.locator(`#view [data-act="${a}"]` + (arg === undefined ? '' : `[data-arg="${arg}"]`)).first().click();
     const to = async (r) => { await p.goto(url + '#' + r); await p.waitForTimeout(250); };
     for (const r of ['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin']) {
@@ -16,7 +16,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
       if (['home', 'tasks', 'wallet', 'airdrops', 'games', 'profile', 'slots'].includes(r)) await p.screenshot({ path: `${shots}/${name}-${r}.png` });
       if (r === 'home') console.log(name, 'home height', m.h);
       const hrefs = await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href').slice(1)));
-      for (const h of hrefs) check(['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin', ].includes(h), 'dead link ' + h);
+      for (const h of hrefs) check(['home', 'about', 'airdrops', 'slots', 'tasks', 'wallet', 'games', 'studio', 'market', 'missions', 'profile', 'roadmap', 'community', 'faq', 'support', 'coin', 'points', 'install', 'slot', 'verify', 'nftpass', 'item', 'admin', 'account', 'discover', 'notifications', 'challenge'].includes(h.split('?')[0]), 'dead link ' + h);
     }
     await to('wallet'); await act('connect'); await to('slots');
     check(await p.locator('#view [data-act="join"]').count() === 10 && await p.locator('#view [data-act="view"]').count() === 10, 'ten open slots with View and Join');
@@ -35,14 +35,14 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
     await act('tab', 'profile:0');
     await to('missions'); await act('claim', 'm-slot'); await p.waitForTimeout(400); check(/Claimed/.test(await p.innerText('#view')), 'mission reward claimed');
     check(new Set(await p.$$eval('#view .mimg', (n) => n.map((x) => x.style.backgroundImage))).size === await p.locator('#view .mimg').count(), 'every mission has its own image');
-    await to('tasks'); await act('submit', 'checkin'); await p.waitForTimeout(200); check(/\b110\s+Points/i.test(await p.innerText('#view')), 'check-in');
+    await to('tasks'); await act('submit', 'checkin'); await p.waitForTimeout(200); check(/\b17\s+Points/i.test(await p.innerText('#view')), 'check-in');
     await act('tab', 'tasks:1'); await act('proof', 'x'); await p.fill('#proof', '@tester'); await act('submit', 'x'); await p.waitForTimeout(200); check(/In review/.test(await p.innerText('#view')), 'pending review');
-    await to('profile'); check(/\b110\s+Points/i.test(await p.innerText('#view')), 'no points before review');
+    await to('profile'); check(/\b17\s+Points/i.test(await p.innerText('#view')), 'no points before review');
     await to('admin'); await act('approve'); await p.waitForTimeout(200); await p.fill('#t-title', 'Test mission'); await act('saveTask', ''); await p.waitForTimeout(200);
-    await to('profile'); check(/\b140\s+Points/i.test(await p.innerText('#view')), 'points after review'); await to('tasks'); await act('tab', 'tasks:0'); check(/Test mission/.test(await p.innerText('#view')), 'admin task appears');
+    await to('profile'); check(/\b20\s+Points/i.test(await p.innerText('#view')), 'points after review'); await to('tasks'); await act('tab', 'tasks:0'); check(/Test mission/.test(await p.innerText('#view')), 'admin task appears');
     await to('games'); check(await p.locator('#view [data-act="playGame"]').count() === 5, 'five game cards');
-    await to('studio'); await p.fill('#title', 'My piece'); await act('draft', 'Submitted for review'); await to('market'); await act('tab', 'market:1'); check(/My piece/.test(await p.innerText('#view')), 'listing saved');
-    await p.reload(); await p.waitForSelector('#view h1'); await to('profile'); check(/\b140\s+Points/i.test(await p.innerText('#view')), 'progress persists');
+    await to('studio'); await p.fill('#title', 'My piece'); await act('draft', 'Submitted for review'); await to('market'); check(/My piece/.test(await p.innerText('#view')), 'listing saved');
+    await p.reload(); await p.waitForSelector('#view h1'); await to('profile'); check(/\b20\s+Points/i.test(await p.innerText('#view')), 'progress persists');
     check(!errs.length, name + ' errors ' + errs.slice(0, 3)); await p.close();
   }
   // the installable-app parts, over localhost (a secure context)
@@ -51,11 +51,11 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
   const cdp = await p.context().newCDPSession(p); const man = await cdp.send('Page.getAppManifest'); check(man.errors.length === 0 && /standalone/.test(man.data), 'manifest ' + JSON.stringify(man.errors));
   const inst = await cdp.send('Page.getInstallabilityErrors'); console.log('installability errors', JSON.stringify(inst.installabilityErrors));
   await p.waitForTimeout(1000); await p.context().setOffline(true); await p.reload(); await p.waitForSelector('#view h1', { timeout: 8000 }); check(true, 'opens offline'); await p.context().setOffline(false);
-  // server mode: nothing can be joined or earned without a verified wallet
-  const DB = require('../server/db'), { createApp } = require('../server');
-  const app = createApp({ db: DB.open(), env: {}, rate: async () => 2 }); await new Promise((r) => app.listen(8791, r));
-  const q = await b.newPage(); const errs = []; q.on('pageerror', (e) => errs.push(e.message));
-  await q.goto('http://localhost:8791/#slots'); await q.waitForSelector('#view h1'); await q.locator('[data-act="join"]').first().click(); await q.waitForTimeout(500);
-  const v = await q.innerText('#view'); check(/5 GRAM/.test(v) && !/at least/.test(v) && /Connect Tonkeeper/.test(v) && !/Simulate/.test(v), 'server join page'); check(!errs.length, 'server errors ' + errs);
-  app.close(); statics.close(); await b.close(); console.log(bad ? bad + ' checks failed' : 'all browser checks passed');
+  // the public preview offers no made-up activity
+  const q = await b.newPage(); await q.route(/fonts.googleapis|coingecko/, (r) => r.abort());
+  await q.goto('http://localhost:8790/#slot'); await q.waitForSelector('#view h1');
+  check(!/Simulate|Preview test control/.test(await q.innerText('#view')), 'no test controls in the public preview');
+  for (const r of ['discover', 'community', 'account', 'market', 'studio', 'notifications']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/server/i.test(await q.innerText('#view')), r + ' says it needs the live server'); }
+  await q.goto('http://localhost:8790/#challenge?game=number'); await q.waitForTimeout(300); await q.click('#view [data-act="chStart"]'); await q.waitForSelector('#stage .tile.num'); check(true, 'challenge runs on the device');
+  statics.close(); await b.close(); console.log(bad ? bad + ' checks failed' : 'all browser checks passed');
 })();

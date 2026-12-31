@@ -1,0 +1,62 @@
+/* Accounts, challenges, Discover, Community, studio and marketplace. */
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
+.top-acts{display:flex;gap:8px;align-items:center;margin-left:auto;margin-right:8px}
+.top-acts a{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;color:#fff;text-decoration:none;font-size:18px}
+#bell b:not(:empty){position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ff4d8d;font:700 10px/17px Manrope,sans-serif}
+textarea,input{max-width:100%}
+.btn.sm{min-height:34px;padding:0 12px;font-size:12px}
+.ch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ch-card{display:grid;gap:4px;padding:14px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#0b1040),#0b1040);color:#fff;text-decoration:none}
+.ch-card i{font-style:normal;font-size:30px}.ch-card span{font-size:12px;color:#b9c4ee}
+.ch-stage{text-align:center;min-height:300px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;touch-action:manipulation}
+.ch-big{font-size:54px;margin:0}.ch-title{font-weight:700;margin:0}
+.ch-area{width:100%;max-width:360px;margin:auto}
+.tiles{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
+.tile{aspect-ratio:1;border-radius:14px;border:1px solid var(--line);background:#141b56;color:#fff;font:700 22px Sora,sans-serif;cursor:pointer}
+.tile.lit{background:var(--c);box-shadow:0 0 18px var(--c)}.tile.gap{background:transparent;border-style:dashed}
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ch-q{grid-column:1/-1;font:700 19px Sora,sans-serif;margin:6px 0}
+.quiz .btn{min-height:52px;font-size:17px}
+.heaps{display:grid;gap:10px}.heap{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.heap span{width:52px;font-size:12px;color:#b9c4ee;text-align:left}
+.stone{width:30px;height:30px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 45%,#3b1a63);cursor:pointer}
+.pad{width:100%;height:220px;border-radius:20px;border:1px solid var(--line);background:#2a1048;color:#fff;font:700 20px Sora,sans-serif;touch-action:manipulation}.pad.go{background:#0f9d63}
+.ava.sm{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#232c78;overflow:hidden;font-weight:700;flex:none}.ava.sm img{width:100%;height:100%;object-fit:cover}
+.who-link{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none}
+.note{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.note a{color:#8fe3ff;font-weight:700}.note small{display:block;color:#8e99c8}.note.new{border-left:3px solid var(--cyan);padding-left:8px}
+.post-body{white-space:pre-wrap;overflow-wrap:anywhere}.post-img{display:block;width:100%;max-height:520px;object-fit:cover;border-radius:14px}
+.post-acts{margin-top:10px}.stats{flex-wrap:wrap;gap:16px;margin:10px 0}
+.sheet{position:fixed;inset:0;z-index:70;background:rgba(2,4,18,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet-box{width:min(560px,100%);max-height:75dvh;display:flex;flex-direction:column;background:#0c1248;border-radius:20px 20px 0 0;border:1px solid var(--line);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+.sheet-list{overflow:auto;flex:1;min-height:80px}.sheet-form{display:flex;gap:8px;padding-top:8px}.sheet-form input{flex:1}
+.discover{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 150px);min-height:420px}
+.reel-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.reel-top .tabs{margin:0;min-width:0}
+.reel{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;border-radius:20px;background:#000;scrollbar-width:none}
+.reel-empty{height:100%;display:grid;place-items:center;text-align:center;color:#b9c4ee;padding:20px}
+.vid{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;content-visibility:auto;contain:strict}
+.vid video{width:100%;height:100%;object-fit:contain;background:#000}
+.vid-tap{position:absolute;inset:0;border:0;background:transparent}
+.vid-info{position:absolute;left:12px;right:70px;bottom:12px;text-shadow:0 1px 4px #000;overflow-wrap:anywhere}.vid-info p{margin:6px 0 0;max-height:4.4em;overflow:auto}
+.vid-side{position:absolute;right:8px;bottom:14px;display:grid;gap:10px}
+.vid-side button{display:grid;justify-items:center;border:0;background:rgba(10,14,50,.6);color:#fff;border-radius:16px;width:50px;padding:7px 0}.vid-side i{font-style:normal;font-size:21px}.vid-side b{font-size:11px}.vid-side button.on i{color:#ff4d8d}
+.art-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.art-card{margin:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0b1040;padding-bottom:10px;content-visibility:auto;contain-intrinsic-size:auto 300px}
+.art-card>img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.art-card figcaption{display:grid;gap:3px;padding:8px 10px;overflow-wrap:anywhere}.art-card .row{padding:0 10px;flex-wrap:wrap}.art-card input{width:90px}
+.nft-preview img{display:block;max-width:260px;width:100%;border-radius:16px;margin-bottom:10px}
+@media(min-width:900px){.discover{max-width:520px;margin:auto;height:calc(100dvh - 60px)}}
+/* Scrolling and battery: pause what is off screen, and drop the costly effects on phones. */
+.paused,.paused *,.paused *::before,.paused *::after{animation-play-state:paused!important}
+@media(pointer:coarse),(max-width:900px){
+  body{background-attachment:scroll}
+  .card,.side{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .card{box-shadow:0 6px 16px rgba(0,0,0,.25)}
+  .brand img,.brand .mark img{animation:none}
+  .cta{animation:none}
+  .arc-over{backdrop-filter:none}
+  .rv{transition-duration:.35s}
+  /* Full-width repainting effects are still on phones; the robot, eyes and coins keep moving. */
+  .hero2 .sky,.brand .mark::after,.brand .word>span{animation:none}
+  .hero2 .beam,.scan{display:none}
+  .hero2 .grid3d,.halo,.halo.h2b,.brand .mark,.brand .mark::before,.live,.cta::after{animation:none}
+  .bot .orbit img{animation:spin 26s linear infinite reverse}
+  .glow,.iris{mix-blend-mode:normal;will-change:transform,opacity}
+  .orbit,.bot .body{will-change:transform}
+}

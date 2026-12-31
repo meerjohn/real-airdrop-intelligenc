@@ -1,7 +1,10 @@
 FROM node:22-slim
 WORKDIR /app
-COPY . .
-ENV DB_PATH=/data/data.sqlite
-VOLUME /data
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY core core
+COPY server server
+COPY site site
+USER node
 EXPOSE 3000
 CMD ["node","server/index.js"]

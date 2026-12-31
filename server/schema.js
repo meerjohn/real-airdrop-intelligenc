@@ -43,5 +43,8 @@ CREATE TABLE IF NOT EXISTS nfts(id BIGSERIAL PRIMARY KEY, userId TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS sales(id BIGSERIAL PRIMARY KEY, nft BIGINT NOT NULL REFERENCES nfts(id), sellerWallet TEXT NOT NULL, address TEXT NOT NULL UNIQUE, priceNano TEXT NOT NULL, createdAt BIGINT NOT NULL, status TEXT NOT NULL, buyerWallet TEXT, closedAt BIGINT);
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_sale ON sales(nft) WHERE status IN ('pending','listed');
 `;
-const migrate = (db) => db.tx((t) => db.exec(SCHEMA), 'migrate');
+// Hosts such as Supabase expose tables through a public API. Row level security with no policy closes that
+// route; the server connects as the table owner and is not affected.
+const LOCK = [...SCHEMA.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => `ALTER TABLE ${m[1]} ENABLE ROW LEVEL SECURITY;`).join('\n');
+const migrate = async (db) => { await db.exec(SCHEMA + LOCK); };
 module.exports = { migrate, SCHEMA };

@@ -102,7 +102,7 @@ function create({ db, files }) {
   async function profile(uid, viewer) {
     const p = await person(uid);
     const n = async (sql) => (await db.one(sql, p.id)).n;
-    const u = await db.one(`SELECT ${NAME}, u.fullName, u.bio, u.createdAt FROM users u WHERE u.id=?`, p.id);
+    const u = await db.one(`SELECT ${NAME}, u.bio, u.createdAt FROM users u WHERE u.id=?`, p.id);
     return { ...u, mine: p.id === viewer, followers: await n('SELECT COUNT(*) AS n FROM follows WHERE followee=?'), followingCount: await n('SELECT COUNT(*) AS n FROM follows WHERE follower=?'),
       posts: await n("SELECT COUNT(*) AS n FROM posts WHERE userId=? AND status='live'"), videos: await n("SELECT COUNT(*) AS n FROM videos WHERE userId=? AND status='live'"),
       following: !!(await db.one('SELECT 1 FROM follows WHERE follower=? AND followee=?', viewer || '', p.id)) };

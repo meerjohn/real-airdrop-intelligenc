@@ -5,7 +5,7 @@ const s = http.createServer((q, r) => { let f = path.join(site, q.url.split('?')
 s.listen(8798, async () => {
   const b = await chromium.launch(), p = await (await b.newContext(devices['Pixel 7'])).newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); }); await p.route(/fonts.googleapis|coingecko/, (r) => r.abort());
-  await p.goto('http://localhost:8798/'); await p.waitForSelector('.orbit img'); await p.waitForTimeout(1500);
+  await p.goto('http://localhost:8798/?test=1'); await p.waitForSelector('.orbit img'); await p.waitForTimeout(1500);
   console.log(JSON.stringify(await p.evaluate(() => ({ coins: [...document.querySelectorAll('.orbit img')].map((i) => i.alt + ':' + (i.naturalWidth > 0)), width: document.documentElement.scrollWidth, vw: innerWidth, mark: !!document.querySelector('.top .mark') }))));
   await p.screenshot({ path: 'shots/m1.png' }); await p.waitForTimeout(4300); await p.screenshot({ path: 'shots/m2.png' });
   for (const r of ['slots', 'games', 'profile', 'missions', 'faq']) { await p.goto('http://localhost:8798/#' + r); await p.waitForTimeout(300); if (!(await p.locator('#view h1').count())) errs.push('blank ' + r); }

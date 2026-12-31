@@ -41,7 +41,8 @@ async function createApp(opts = {}) {
     const n = (hits.get(key) || 0) + 1; hits.set(key, n);
     if (n > (env.RATE_SCALE ? max * Number(env.RATE_SCALE) : max)) DB.fail('TOO_MANY', 'Too many requests. Wait a minute and try again.', 429);
   };
-  const clientIp = (req) => (env.TRUST_PROXY === 'true' && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+  // Behind a host's proxy, name the header that the proxy itself sets (on Render: cf-connecting-ip).
+  const clientIp = (req) => (env.CLIENT_IP_HEADER && String(req.headers[env.CLIENT_IP_HEADER] || '').split(',')[0].trim()) || req.socket.remoteAddress;
 
   const media = [origin, env.SUPABASE_URL && new URL(env.SUPABASE_URL).origin].filter(Boolean).join(' ');
   // TON Connect UI and its wallet list are the only outside code and connections.
