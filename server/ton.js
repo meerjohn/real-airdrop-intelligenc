@@ -14,7 +14,7 @@ function commentPayload(text) {
   return Buffer.concat([Buffer.from('b5ee9c72', 'hex'), Buffer.from([0x01, 0x01, 0x01, 0x01, 0x00, data.length + 2, 0x00, 0x00, data.length * 2]), data]).toString('base64');
 }
 const toncenter = (env) => async (address) => {
-  const base = env.TON_NETWORK === 'testnet' ? 'https://testnet.toncenter.com' : 'https://toncenter.com';
+  const base = env.TON_NETWORK === 'mainnet' ? 'https://toncenter.com' : 'https://testnet.toncenter.com';
   const r = await (await fetch(`${base}/api/v2/getTransactions?limit=100&archival=true&address=${encodeURIComponent(address)}`, { headers: env.TONCENTER_KEY ? { 'x-api-key': env.TONCENTER_KEY } : {} })).json();
   if (!r.ok) throw new Error('Blockchain service unavailable.');
   return r.result.map((t) => ({ hash: t.transaction_id.hash, at: t.utime * 1000, source: t.in_msg?.source, destination: t.in_msg?.destination, nano: BigInt(t.in_msg?.value || 0), comment: t.in_msg?.message || '' }));
