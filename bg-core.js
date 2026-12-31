@@ -216,6 +216,28 @@
       return { state: n, foul, again, back, winner };
     },
   };
-  const api = { Chess, Draughts, Ludo, Snakes, Snooker, Carrom };
+  // Eight-ball. Balls 1-7 are solids, 9-15 stripes; 0 is the cue ball.
+  const Pool = {
+    start: () => ({ turn: 0, group: [null, null], on: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], breaking: true, hand: false }),
+    kind: (n) => (n < 8 ? 'solid' : n > 8 ? 'stripe' : 'eight'),
+    // what the player to shoot must hit first
+    target(s) { const g = s.group[s.turn]; if (!g) return s.on.filter((n) => n !== 8); const mine = s.on.filter((n) => Pool.kind(n) === g); return mine.length ? mine : [8]; },
+    judge(s, first, potted) {
+      const me = s.turn, cue = potted.includes(0), objects = potted.filter((n) => n !== 0), legal = s.breaking || Pool.target(s).includes(first);
+      const foul = cue || first === null || !legal, n = { turn: me, group: s.group.slice(), on: s.on.filter((b) => !objects.includes(b)), breaking: false, hand: false };
+      let winner = null, respot = false;
+      if (objects.includes(8)) {
+        if (s.breaking) { respot = true; n.on = [...n.on, 8]; }
+        else winner = !foul && Pool.target(s)[0] === 8 ? me : 1 - me;
+      }
+      const sunk = objects.filter((b) => b !== 8);
+      if (!foul && !s.breaking && !n.group[me] && sunk.length) { n.group[me] = Pool.kind(sunk[0]); n.group[1 - me] = n.group[me] === 'solid' ? 'stripe' : 'solid'; }
+      const again = !foul && (n.group[me] ? sunk.some((b) => Pool.kind(b) === n.group[me]) : sunk.length > 0);
+      if (!again) n.turn = 1 - me;
+      if (foul) n.hand = true;
+      return { state: n, foul, again, winner, respot };
+    },
+  };
+  const api = { Chess, Draughts, Ludo, Snakes, Snooker, Carrom, Pool };
   if (typeof module !== 'undefined') module.exports = api; else root.BoardCore = api;
 })(this);

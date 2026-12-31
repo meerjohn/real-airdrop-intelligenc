@@ -27,3 +27,10 @@
  .top{padding-top:calc(9px + env(safe-area-inset-top))}
 }
 @media(prefers-reduced-motion:reduce){#view.enter,#intro .isheet,#splash .ring3::before,#splash .ring3::after{animation:none}}
+
+/* menu on the left, a larger logo on the right */
+.top .btn#menu{order:-1;margin-right:8px}.top .top-acts{order:0;margin-left:0;margin-right:auto}.top .brand{order:2;flex-direction:row-reverse;text-align:right;gap:9px}
+.top .brand img{width:48px;height:48px}.top .brand{font-size:10.5px}
+@media(max-width:380px){.top .brand{font-size:9px}.top .brand img{width:44px;height:44px}.top-acts{gap:5px}.top-acts a,.top .btn#menu{width:36px;min-width:36px;height:36px}}
+/* a wider ring so the coins circle around the robot, clear of its face */
+.bot{margin-inline:auto}.bot .orbit{inset:auto -13%;top:-4%}
