@@ -18,3 +18,14 @@
 .bg-fx{position:fixed;inset:0;pointer-events:none;z-index:4}
 .bg-row{display:flex;gap:8px;margin-top:8px;justify-content:center}
 @media(prefers-reduced-motion:reduce){.bg-card::after{animation:none}}
+
+/* online lobby and pool */
+.bg-menu input{width:min(320px,100%);padding:11px 14px;border-radius:12px;border:1px solid rgba(143,227,255,.35);background:#0b1140;color:#fff;font:600 15px 'Manrope',sans-serif;text-align:center}
+.bg-bank{display:grid;gap:4px;justify-items:center}.bg-bank b{font:700 28px 'Sora',sans-serif;color:#ffd66b}.bg-bank span,.bg-coins{font-size:12px;opacity:.8}
+.bg-stakes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(420px,100%)}.bg-stakes .btn{flex-direction:column;padding:8px 2px;min-width:0;font-size:13px;line-height:1.3}.bg-stakes .btn small{font-size:10px;color:#ffd66b}.bg-stakes .btn.on{border-color:#ffd66b;box-shadow:0 0 14px rgba(255,214,107,.55);background:rgba(255,190,40,.18)}
+.bg-join{display:flex;gap:8px;width:min(320px,100%)}.bg-join input{flex:1;min-width:0}
+.bg-code{font:700 44px 'Sora',sans-serif;letter-spacing:.2em;color:#ffd66b;text-shadow:0 0 18px rgba(255,214,107,.6)}
+.bg-spin{width:74px;height:74px;border-radius:50%;border:5px solid rgba(143,227,255,.18);border-top-color:#38e1ff;animation:spin 1s linear infinite;margin:20px auto 0}
+.bg-note{color:#ffd66b;min-height:1em;margin:0}
+.tray{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;font-size:11px}.tray .pb{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 9px sans-serif;font-style:normal;color:#fff;background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),linear-gradient(var(--s,var(--b)) 22%,var(--b) 22% 78%,var(--s,var(--b)) 78%);text-shadow:0 0 3px #000}
+.bg-menu .bg-stakes .btn{margin:0;width:auto}.bg-menu .bg-join .btn{width:auto;margin:0;min-height:44px}.bg-menu .bg-join{margin-bottom:10px}.bg-menu input{margin-bottom:10px}

@@ -51,7 +51,7 @@ async function createApp(opts = {}) {
   const media = [origin, env.SUPABASE_URL && new URL(env.SUPABASE_URL).origin].filter(Boolean).join(' ');
   // TON Connect UI and its wallet list are the only outside code and connections.
   const CSP = ["default-src 'self'", "script-src 'self' https://cdn.jsdelivr.net", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com data:",
-    `img-src 'self' data: blob: https: ${media}`, `media-src 'self' blob: ${media}`, "connect-src 'self' https: wss:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+    `img-src 'self' data: blob: https: ${media}`, `media-src 'self' blob: ${media}`, "connect-src 'self' https: wss:", 'frame-src https://s.tradingview.com', "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
   const HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'content-security-policy': CSP, 'permissions-policy': 'camera=(), microphone=(), geolocation=()', ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
 
   const cache = new Map();

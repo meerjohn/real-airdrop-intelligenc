@@ -31,9 +31,12 @@
     let n = 0; const run = () => { x.clearRect(0, 0, c.width, c.height); bits.forEach((b) => { b.x += b.vx; b.y += b.vy; b.vy += 0.3; b.a += 0.2; x.save(); x.translate(b.x, b.y); x.rotate(b.a); x.fillStyle = b.c; x.fillRect(-4, -2, 9, 5); x.restore(); }); if (++n < 150) requestAnimationFrame(run); else c.remove(); }; run();
   }
   // ---------- the room ----------
-  let room = null, session = 0, cleanup = [];
+  let room = null, session = 0, cleanup = [], match = null, paid = false, searching = null;
+  const Coins = () => window.Arena.coins;
   const stop = () => { session++; cleanup.forEach((f) => f()); cleanup = []; document.querySelectorAll('.bg-fx').forEach((n) => n.remove()); };
-  function close() { stop(); room?.remove(); room = null; document.body.style.overflow = ''; }
+  // Leaving a live match forfeits the stake to the opponent.
+  const leave = () => { searching?.(); searching = null; if (match) { match.end(!match.finished); match = null; } };
+  function close() { leave(); stop(); room?.remove(); room = null; document.body.style.overflow = ''; }
   function open(id) {
     const g = G[id]; if (!g) return; close();
     room = document.createElement('div'); room.id = 'bg-room'; room.style.setProperty('--c', g.color); room.setAttribute('role', 'dialog'); room.setAttribute('aria-label', g.name);
@@ -41,9 +44,48 @@
   }
   const head = (name, extra = '') => `<div class="bg-bar"><button class="btn" data-bg="close" aria-label="Leave game">✕</button><h2>${name}</h2>${extra}<button class="btn" data-bg="mute" aria-label="Sound">${muted ? '🔇' : '🔊'}</button></div>`;
   function menu(id) {
-    stop(); const g = G[id];
-    room.innerHTML = head(g.name) + `<div class="bg-menu"><canvas width="600" height="450"></canvas>${g.modes.map(([label], i) => `<button class="btn ${i ? '' : 'pri'}" data-bg="mode" data-i="${i}">${label}</button>`).join('')}<p>${g.help}</p><p>Friends play on the same phone. Online play from two phones is not available yet. These games give no points or rewards.</p></div>`;
+    leave(); stop(); const g = G[id];
+    room.innerHTML = head(g.name) + `<div class="bg-menu"><canvas width="600" height="450"></canvas>${g.modes.map(([label], i) => `<button class="btn ${i ? '' : 'pri'}" data-bg="mode" data-i="${i}">${label}</button>`).join('')}<p>${g.help}</p><button class="btn gold" data-bg="online">🌐 Play online · win coins</button><p class="bg-coins">🪙 ${Coins().get()} game coins</p></div>`;
     g.cover(room.querySelector('canvas').getContext('2d'), 600, 450, api);
+    handle(id);
+  }
+  // ---------- online ----------
+  let stake = 100;
+  const nick = () => { try { return localStorage.getItem('airdrop-nick') || ''; } catch { return ''; } };
+  function online(id, note = '') {
+    leave(); stop(); const g = G[id], c = Coins();
+    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-bank"><b>🪙 ${c.get()}</b><span>game coins · free, no cash value</span>${c.canClaim() ? '<button class="btn" data-bg="claim">Claim 500 free coins</button>' : ''}</div>
+      <p class="bg-note" role="status">${note}</p>
+      <input id="nick" maxlength="14" placeholder="Your name" value="${window.Arena.clean(nick() || 'Player' + Math.floor(100 + Math.random() * 900))}" aria-label="Your name">
+      <div class="bg-stakes">${[50, 100, 500, 1000].map((v) => `<button class="btn ${v === stake ? 'on' : ''}" data-bg="stake" data-i="${v}" ${v > c.get() ? 'disabled' : ''}>Bet ${v}<small>win ${v * 2}</small></button>`).join('')}</div>
+      <button class="btn pri" data-bg="quick">⚡ Find an opponent</button>
+      <button class="btn" data-bg="host">👥 Invite a friend (room code)</button>
+      <div class="bg-join"><input id="code" inputmode="numeric" maxlength="6" placeholder="Friend's code" aria-label="Room code"><button class="btn" data-bg="join">Join</button></div>
+      <button class="btn" data-bg="menu">← Back</button></div>`;
+    handle(id);
+  }
+  function seek(id, how) {
+    const g = G[id], name = window.Arena.clean(room.querySelector('#nick').value);
+    try { localStorage.setItem('airdrop-nick', name); } catch { /* private mode */ }
+    if (!how.join && stake > Coins().get()) return online(id, 'Not enough coins for that bet.');
+    room.innerHTML = head(g.name + ' online') + `<div class="bg-menu"><div class="bg-spin"></div><h3>${how.host ? 'Room code' : how.join ? 'Joining…' : 'Finding an opponent…'}</h3>${how.host ? `<div class="bg-code">${how.host}</div><p>Ask your friend to open ${g.name} → Play online and enter this code. Bet: ${stake} coins.</p>` : how.quick ? `<p>Bet ${stake} coins. Keep this screen open until another player joins.</p>` : ''}<button class="btn" data-bg="online">Cancel</button></div>`;
+    handle(id);
+    searching = window.Arena.find({ game: id, stake, name, how }, (m) => { searching = null; startMatch(id, m); }, (msg) => { searching = null; online(id, msg); });
+  }
+  function startMatch(id, m) {
+    match = m; Coins().add(-m.stake);
+    play(id, -1);
+    m.watch((why) => {
+      if (match !== m || m.finished) return; m.finished = true; stop();
+      const back = why === 'left' ? m.stake * 2 : m.stake; Coins().add(back);
+      overlay(why === 'left' ? `${m.opp} left the game` : 'Connection lost', why === 'left' ? `You win ${back} coins` : 'Your bet was returned', why === 'left');
+    });
+  }
+  function overlay(title, line, win, mode = -1) {
+    if (win) { sfx.win(); confetti(); buzz([60, 40, 120]); }
+    room.insertAdjacentHTML('beforeend', `<div class="bg-over"><div class="cup">${win ? '🏆' : '🤝'}</div><h2>${title}</h2>${line ? `<p>${line}</p>` : ''}${mode < 0 ? '<button class="btn pri" data-bg="online">New match</button>' : `<button class="btn pri" data-bg="again" data-i="${mode}">Play again</button>`}<button class="btn" data-bg="menu">Change mode</button></div>`);
+  }
+  function handle(id) {
     room.onclick = (e) => {
       const b = e.target.closest('[data-bg]'); if (!b) return;
       if (b.dataset.bg === 'close') close();
@@ -51,19 +93,43 @@
       else if (b.dataset.bg === 'mode') play(id, +b.dataset.i);
       else if (b.dataset.bg === 'menu') menu(id);
       else if (b.dataset.bg === 'again') play(id, +b.dataset.i);
+      else if (b.dataset.bg === 'online') online(id);
+      else if (b.dataset.bg === 'claim') { Coins().claim(); online(id, '500 coins added.'); }
+      else if (b.dataset.bg === 'stake') { stake = +b.dataset.i; room.querySelectorAll('[data-bg=stake]').forEach((n) => n.classList.toggle('on', n === b)); }
+      else if (b.dataset.bg === 'quick') seek(id, { quick: true });
+      else if (b.dataset.bg === 'host') seek(id, { host: String(100000 + Math.floor(Math.random() * 900000)) });
+      else if (b.dataset.bg === 'join') { const code = room.querySelector('#code').value.replace(/\D/g, ''); if (code.length === 6) seek(id, { join: code }); else room.querySelector('.bg-note').textContent = 'Enter the 6 digit code.'; }
       else api.onButton?.(b.dataset.bg);
     };
   }
   function play(id, mode) {
-    stop(); const g = G[id], me = session;
-    room.innerHTML = head(g.name, '<button class="btn" data-bg="menu" aria-label="Game menu">↺</button>') + '<div class="bg-players"></div><canvas class="bg-board"></canvas><div class="bg-say" role="status"></div><div class="bg-row"></div>';
+    if (mode >= 0) leave();
+    stop(); const g = G[id], me = session, net = mode < 0 ? match : null;
+    room.innerHTML = head(net ? `${g.name} · 🪙 ${net.stake * 2}` : g.name, net ? '' : '<button class="btn" data-bg="menu" aria-label="Game menu">↺</button>') + '<div class="bg-players"></div><canvas class="bg-board"></canvas><div class="bg-say" role="status"></div><div class="bg-row"></div>';
     const canvas = room.querySelector('canvas.bg-board'), x = canvas.getContext('2d');
     const size = (ratio = 1) => {
       const w = Math.floor(Math.min(innerWidth - 20, 560, (innerHeight - 215) / ratio)), h = Math.floor(w * ratio), d = Math.min(2.5, devicePixelRatio || 1);
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; canvas.width = w * d; canvas.height = h * d; x.setTransform(d, 0, 0, d, 0, 0); return { w, h };
     };
+    let seed = net?.seed || 0;
+    const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+    const kind = net ? 'net' : g.modes[mode][1];
     const ctx = {
-      canvas, x, size, mode: g.modes[mode][1], alive: () => me === session,
+      canvas, x, size, mode: kind, net, alive: () => me === session,
+      die: () => 1 + Math.floor((net ? random() : crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * 6),
+      // seat 0 moves first; is this seat played on this phone?
+      mine: (seat) => (net ? seat === net.side : kind === 'ai' ? seat === 0 : true),
+      names: (pair) => (net ? (net.side ? [net.opp, 'You'] : ['You', net.opp]) : kind === 'ai' ? ['You', 'Computer'] : pair),
+      send: (d) => net?.send(d),
+      // the opponent's next move, taken only when this screen is ready for it
+      take: (ready) => (net?.inbox.length && ready(net.inbox[0]) ? net.inbox.shift() : null),
+      finish: (winner, names) => {
+        const draw = winner < 0, iWon = !draw && ctx.mine(winner);
+        const title = draw ? 'Draw' : names[winner] === 'You' ? 'You win!' : `${names[winner]} wins!`;
+        let line = '';
+        if (net) { net.finished = true; if (draw) Coins().add(net.stake); else if (iWon) Coins().add(net.stake * 2); line = draw ? 'Your bet was returned' : iWon ? `+${net.stake * 2} coins` : `You lost ${net.stake} coins`; net.end(false); }
+        overlay(title, line, !draw && (kind === 'duo' || typeof kind === 'number' || iWon), mode);
+      },
       later: (f, ms) => { const t = setTimeout(() => me === session && f(), ms); cleanup.push(() => clearTimeout(t)); },
       frame: (f) => { const step = (t) => { if (me !== session) return; if (f(t) !== false) requestAnimationFrame(step); }; requestAnimationFrame(step); },
       on: (name, f) => { canvas.addEventListener(name, f); cleanup.push(() => canvas.removeEventListener(name, f)); },
@@ -71,10 +137,6 @@
       players: (list, turn) => (room.querySelector('.bg-players').innerHTML = list.map(([n, color, sub], i) => `<div class="bg-p ${i === turn ? 'on' : ''}" style="--k:${color}"><b><i></i>${n}</b>${sub || ''}</div>`).join('')),
       say: (t) => (room.querySelector('.bg-say').textContent = t),
       buttons: (html) => (room.querySelector('.bg-row').innerHTML = html),
-      over: (title, win = true) => {
-        if (win) { sfx.win(); confetti(); buzz([60, 40, 120]); }
-        room.insertAdjacentHTML('beforeend', `<div class="bg-over"><div class="cup">${win ? '🏆' : '🤝'}</div><h2>${title}</h2><button class="btn pri" data-bg="again" data-i="${mode}">Play again</button><button class="btn" data-bg="menu">Change mode</button></div>`);
-      },
     };
     api.onButton = null; g.play(ctx, api);
   }
@@ -102,8 +164,9 @@
   function squares(ctx, rules, opts) {
     const { x } = ctx, { w } = ctx.size(1), m = w * 0.035, q = (w - 2 * m) / 8;
     let s = rules.start(), sel = null, path = [], anim = null, last = null, busy = false, moves = rules.moves(s), ended = false;
-    const vs = ctx.mode === 'ai', names = vs ? ['You', 'Computer'] : [opts.first, opts.second];
-    const center = ([r, c]) => [m + c * q + q / 2, m + r * q + q / 2];
+    const vs = ctx.mode === 'ai', names = ctx.names([opts.first, opts.second]), flip = ctx.net?.side === 1, seat = () => (s.turn === 'w' ? 0 : 1);
+    const view = ([r, c]) => (flip ? [7 - r, 7 - c] : [r, c]);
+    const center = (sq) => { const [r, c] = view(sq); return [m + c * q + q / 2, m + r * q + q / 2]; };
     const ends = (mv) => (mv.path ? [mv.path[0], mv.path[mv.path.length - 1]] : [mv.from, mv.to]);
     const info = () => {
       ctx.players([[names[0], opts.colors[0], opts.count(s, 'w')], [names[1], opts.colors[1], opts.count(s, 'b')]], s.turn === 'w' ? 0 : 1);
@@ -119,7 +182,7 @@
         const dark = (r + c) % 2, a = m + c * q, b = m + r * q;
         const g = x.createLinearGradient(a, b, a + q, b + q); const pair = dark ? opts.dark : opts.light; g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]); x.fillStyle = g; x.fillRect(a, b, q + 0.6, q + 0.6);
       }
-      const mark = (sq, color) => { x.fillStyle = color; x.fillRect(m + sq[1] * q, m + sq[0] * q, q, q); };
+      const mark = (sq, color) => { const [r, c] = view(sq); x.fillStyle = color; x.fillRect(m + c * q, m + r * q, q, q); };
       if (last) last.forEach((sq) => mark(sq, 'rgba(255,200,87,.3)'));
       if (sel) mark(path.length ? path[path.length - 1] : sel, 'rgba(56,225,255,.55)');
       opts.warn?.(s, mark);
@@ -146,25 +209,31 @@
         anim = null; s = rules.apply(s, mv); last = [from, to]; busy = false; moves = rules.moves(s);
         captured ? (window.BoardRoom.sfx.take(), window.BoardRoom.buzz(40)) : window.BoardRoom.sfx.move();
         const res = rules.result(s);
-        if (res) { ended = true; info(); ctx.say('Game over'); return ctx.over(res === 'draw' ? 'Draw' : (vs ? (res === 'w' ? 'You win!' : 'Computer wins') : `${names[res === 'w' ? 0 : 1]} wins!`), res !== 'draw' && !(vs && res === 'b')); }
+        if (res) { ended = true; info(); ctx.say('Game over'); return ctx.finish(res === 'draw' ? -1 : res === 'w' ? 0 : 1, names); }
         info(); if (vs && s.turn === 'b') think();
       } };
     };
     const think = () => { busy = true; info(); ctx.later(() => commit(rules.best(s, opts.depth)), 450); };
     ctx.on('pointerdown', (e) => {
-      if (busy || ended) return;
-      const [px, py] = ctx.at(e), r = Math.floor((py - m) / q), c = Math.floor((px - m) / q); if (r < 0 || r > 7 || c < 0 || c > 7) return;
+      if (busy || ended || !ctx.mine(seat())) return;
+      const [px, py] = ctx.at(e), vr = Math.floor((py - m) / q), vc = Math.floor((px - m) / q); if (vr < 0 || vr > 7 || vc < 0 || vc > 7) return;
+      const [r, c] = view([vr, vc]);
       const hit = targets().filter(({ sq }) => sq[0] === r && sq[1] === c);
       if (hit.length) {
         const mv = hit[0].mv;
         if (mv.path && mv.path.length > path.length + 2) { path.push([r, c]); window.BoardRoom.sfx.move(); ctx.say('Keep jumping!'); return; }
-        return commit(mv, path.length);
+        ctx.send(mv); return commit(mv, path.length);
       }
       if (path.length) return;
       const own = moves.some((mv) => { const f = ends(mv)[0]; return f[0] === r && f[1] === c; });
       sel = own ? [r, c] : null; if (own) window.BoardRoom.buzz(8);
     });
-    info(); ctx.frame((t) => draw(t));
+    info();
+    ctx.frame((t) => {
+      const got = ended || busy || ctx.mine(seat()) ? null : ctx.take(() => true);
+      if (got) { const want = JSON.stringify(got), mv = moves.find((v) => JSON.stringify(v) === want); if (mv) { sel = null; path = []; commit(mv); } }
+      draw(t);
+    });
   }
   const miniBoard = (x, w, h, light, dark, put) => {
     x.clearRect(0, 0, w, h); const q = w / 8;
@@ -213,7 +282,6 @@
     for (const [i, j] of at) disc(x, a + s * (0.25 + i * 0.25), b + s * (0.25 + j * 0.25), s * 0.085, '#1b2357');
   };
   const pawn = (x, a, b, r, color) => { disc(x, a, b + r * 0.25, r, color); disc(x, a, b - r * 0.5, r * 0.62, color); };
-  const roll = () => 1 + Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * 6);
   const diceModes = [['🤖 Play the computer', 'ai'], ['👥 2 players', 2], ['👥 3 players', 3], ['👥 4 players', 4]];
   // The 52 shared squares, clockwise from red's start, on a 15×15 board.
   const TRACK = [[6, 1], [6, 2], [6, 3], [6, 4], [6, 5], [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6], [0, 7], [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14], [7, 14], [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9], [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [14, 7], [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6], [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0], [7, 0], [6, 0]];
@@ -237,10 +305,10 @@
     name: 'Ludo', color: '#ffb020', tag: '2–4 players or computer', modes: diceModes, help: 'Tap the dice. Roll a six to leave home. Stars are safe squares. Land on a rival to send it back.',
     cover: (x, w, h) => { x.clearRect(0, 0, w, h); x.save(); x.translate((w - h) / 2, 0); x.beginPath(); x.rect(0, 0, h, h); x.clip(); ludoBoard(x, h); pawn(x, h * 0.2, h * 0.2, h * 0.045, SEAT[0]); pawn(x, h * 0.77, h * 0.22, h * 0.045, SEAT[1]); pawn(x, h * 0.45, h * 0.83, h * 0.045, SEAT[3]); x.restore(); dieFace(x, w * 0.43, h * 0.4, h * 0.22, 6, '#ffc12e'); },
     play: (ctx) => {
-      const { x } = ctx, { w, h } = ctx.size(1.2), u = w / 15, vs = ctx.mode === 'ai', n = vs ? 2 : ctx.mode;
-      const seats = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+      const { x } = ctx, { w, h } = ctx.size(1.2), u = w / 15, vs = ctx.mode === 'ai', n = vs || ctx.net ? 2 : ctx.mode;
+      const seats = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3], names = ctx.names(seats.map((v) => SEATNAME[v]));
       let s = Core.Ludo.start(seats), die = 6, phase = 'roll', rolling = 0, hop = null, ended = false;
-      const name = (t) => (vs ? (t ? 'Computer' : 'You') : SEATNAME[seats[t]]), bot = () => vs && s.turn === 1;
+      const name = (t) => names[t], bot = () => vs && s.turn === 1, away = () => !ctx.mine(s.turn);
       const spot = (seat, step, i) => {
         if (step === -1) { const [r, c] = YARD[seat]; const [a, b] = [[1.9, 1.9], [4.1, 1.9], [1.9, 4.1], [4.1, 4.1]][i]; return [(c + a) * u, (r + b) * u]; }
         if (step === 56) { const [a, b] = [[6.6, 7.5], [7.5, 6.6], [8.4, 7.5], [7.5, 8.4]][seat]; return [(a + (i - 1.5) * 0.16) * u, b * u]; }
@@ -249,7 +317,7 @@
       const info = () => ctx.players(seats.map((seat, t) => [name(t), SEAT[seat], `${s.tok[t].filter((v) => v === 56).length}/4 home`]), s.turn);
       const draw = (t) => {
         x.clearRect(0, 0, w, h); ludoBoard(x, w);
-        const movable = phase === 'pick' && !bot() ? Core.Ludo.moves(s, die) : [], pile = {};
+        const movable = phase === 'pick' && !away() ? Core.Ludo.moves(s, die) : [], pile = {};
         s.tok.forEach((list, k) => list.forEach((v, i) => {
           if (hop && hop.k === k && hop.i === i) return;
           let [a, b] = spot(seats[k], v, i); const key = a + ':' + b, m2 = (pile[key] = (pile[key] || 0) + 1) - 1; a += m2 * u * 0.17; b -= m2 * u * 0.1;
@@ -260,9 +328,9 @@
           const f = Math.max(0, (t - hop.t0) / 130), j = Math.floor(f), pts = hop.pts;
           if (j >= pts.length - 1) { const d = hop.done; hop = null; d(); } else { const a = pts[j], b = pts[j + 1], k = f - j; pawn(x, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * u * 0.7, u * 0.4, SEAT[seats[hop.k]]); }
         }
-        const size = Math.min(h - w - 12, 74), shake = rolling ? Math.sin(t / 30) * 5 : phase === 'roll' && !bot() ? Math.sin(t / 250) * 2 : 0;
+        const size = Math.min(h - w - 12, 74), shake = rolling ? Math.sin(t / 30) * 5 : phase === 'roll' && !away() ? Math.sin(t / 250) * 2 : 0;
         dieFace(x, w / 2 - size / 2 + shake, w + 8, size, rolling ? 1 + (Math.floor(t / 70) % 6) : die, SEAT[seats[s.turn]]);
-        x.fillStyle = '#fff'; x.font = "700 12px 'Sora',sans-serif"; x.textAlign = 'left'; x.textBaseline = 'middle'; if (phase === 'roll' && !bot() && !rolling) x.fillText('◀ TAP DICE', w / 2 + size / 2 + 12, w + 8 + size / 2);
+        x.fillStyle = '#fff'; x.font = "700 12px 'Sora',sans-serif"; x.textAlign = 'left'; x.textBaseline = 'middle'; if (phase === 'roll' && !away() && !rolling) x.fillText('◀ TAP DICE', w / 2 + size / 2 + 12, w + 8 + size / 2);
       };
       const pass = (again) => { if (ended) return; s = Core.Ludo.next(s, again); phase = 'roll'; info(); ctx.say(bot() ? 'Computer’s turn' : `${name(s.turn) === 'You' ? 'Your' : name(s.turn) + '’s'} turn: roll the dice`); if (bot()) ctx.later(throwDie, 600); };
       const moveToken = (i) => {
@@ -270,30 +338,36 @@
         const pts = from === -1 ? [spot(seat, -1, i), spot(seat, 0, i)] : Array.from({ length: to - from + 1 }, (_, d) => spot(seat, from + d, i));
         hop = { k, i, pts, t0: performance.now(), done: () => {
           s = next; if (next.captured) { window.BoardRoom.sfx.take(); window.BoardRoom.buzz(60); } else window.BoardRoom.sfx.move(); info();
-          if (s.done.length) { ended = true; return ctx.over(`${name(s.done[0])} ${name(s.done[0]) === 'You' ? 'win' : 'wins'}!`, !(vs && s.done[0] === 1)); }
+          if (s.done.length) { ended = true; return ctx.finish(s.done[0], names); }
           pass(next.again);
         } };
       };
       const throwDie = () => {
         if (phase !== 'roll' || ended) return; phase = 'rolling'; rolling = 1; window.BoardRoom.sfx.dice();
         ctx.later(() => {
-          rolling = 0; die = roll(); s.sixes = die === 6 ? s.sixes + 1 : 0;
+          rolling = 0; die = ctx.die(); s.sixes = die === 6 ? s.sixes + 1 : 0;
           if (s.sixes === 3) { ctx.say('Three sixes: turn lost'); return ctx.later(() => pass(false), 900); }
           const list = Core.Ludo.moves(s, die);
           if (!list.length) { phase = 'wait'; ctx.say(`Rolled ${die}: no move`); return ctx.later(() => pass(false), 900); }
-          phase = 'pick'; ctx.say(`Rolled ${die}${bot() ? '' : ': choose a token'}`);
+          phase = 'pick'; ctx.say(`Rolled ${die}${away() ? '' : ': choose a token'}`);
           const same = list.every((i) => s.tok[s.turn][i] === s.tok[s.turn][list[0]]);
-          if (bot()) ctx.later(() => moveToken(Core.Ludo.pick(s, die)), 500); else if (same) ctx.later(() => phase === 'pick' && moveToken(list[0]), 300);
+          if (bot()) ctx.later(() => moveToken(Core.Ludo.pick(s, die)), 500); else if (same && !away()) ctx.later(() => phase === 'pick' && choose(list[0]), 300);
         }, 550);
       };
+      const choose = (i) => { ctx.send({ k: 'move', i }); moveToken(i); };
       ctx.on('pointerdown', (e) => {
-        if (bot() || ended) return; const [px, py] = ctx.at(e);
-        if (phase === 'roll') { if (py > w - u) throwDie(); else ctx.say('Tap the dice below the board'); return; }
+        if (away() || ended) return; const [px, py] = ctx.at(e);
+        if (phase === 'roll') { if (py > w - u) { ctx.send({ k: 'roll' }); throwDie(); } else ctx.say('Tap the dice below the board'); return; }
         if (phase !== 'pick') return;
         let best = null, gap = u * 1.3; for (const i of Core.Ludo.moves(s, die)) { const [a, b] = spot(seats[s.turn], s.tok[s.turn][i], i), d = Math.hypot(px - a, py - b); if (d < gap) { gap = d; best = i; } }
-        if (best !== null) moveToken(best);
+        if (best !== null) choose(best);
       });
-      info(); ctx.say('Tap the dice to start'); ctx.frame(draw);
+      info(); ctx.say(away() ? `${name(0)} starts` : 'Tap the dice to start');
+      ctx.frame((t) => {
+        const got = ended || !away() ? null : ctx.take((m2) => (m2.k === 'roll' ? phase === 'roll' : phase === 'pick'));
+        if (got?.k === 'roll') throwDie(); else if (got && Core.Ludo.moves(s, die).includes(got.i)) moveToken(got.i);
+        draw(t);
+      });
     },
   };
   const cellAt = (n, q) => { const r = Math.floor((n - 1) / 10), c = r % 2 ? 9 - ((n - 1) % 10) : (n - 1) % 10; return [c * q + q / 2, (9 - r) * q + q / 2]; };
@@ -317,17 +391,17 @@
     name: 'Snakes & Ladders', color: '#2fd67b', tag: '2–4 players or computer', modes: diceModes, help: 'Tap to roll. Climb ladders, avoid snakes. You need the exact number to reach 100.',
     cover: (x, w, h) => { x.clearRect(0, 0, w, h); x.save(); x.translate(0, h - w); snakeBoard(x, w); x.restore(); dieFace(x, w * 0.42, h * 0.36, h * 0.24, 5, '#2fd67b'); },
     play: (ctx) => {
-      const { x } = ctx, { w, h } = ctx.size(1.18), q = w / 10, vs = ctx.mode === 'ai', n = vs ? 2 : ctx.mode;
+      const { x } = ctx, { w, h } = ctx.size(1.18), q = w / 10, vs = ctx.mode === 'ai', n = vs || ctx.net ? 2 : ctx.mode, names = ctx.names(SEATNAME.slice(0, n));
       const at = Array(n).fill(1); let turn = 0, die = 1, busy = false, rolling = false, hop = null, ended = false;
-      const name = (t) => (vs ? (t ? 'Computer' : 'You') : SEATNAME[t]);
+      const name = (t) => names[t];
       const info = () => ctx.players(at.map((v, t) => [name(t), SEAT[t], 'square ' + v]), turn);
       const glide = (pts, ms, done) => { hop = { pts, ms, t0: performance.now(), k: turn, done }; };
       const go = () => {
         if (busy || ended) return; busy = true; rolling = true; window.BoardRoom.sfx.dice();
         ctx.later(() => {
-          rolling = false; die = roll(); const from = at[turn], mv = Core.Snakes.move(from, die);
+          rolling = false; die = ctx.die(); const from = at[turn], mv = Core.Snakes.move(from, die);
           const finish = () => {
-            info(); if (at[turn] === 100) { ended = true; return ctx.over(`${name(turn)} ${name(turn) === 'You' ? 'win' : 'wins'}!`, !(vs && turn === 1)); }
+            info(); if (at[turn] === 100) { ended = true; return ctx.finish(turn, names); }
             if (die !== 6) turn = (turn + 1) % n; busy = false; info(); ctx.say(vs && turn === 1 ? 'Computer’s turn' : `${name(turn) === 'You' ? 'Your' : name(turn) + '’s'} turn: tap to roll`); if (vs && turn === 1) ctx.later(go, 700);
           };
           if (mv.to === from) { ctx.say(`Rolled ${die}: need the exact number`); return ctx.later(finish, 900); }
@@ -340,9 +414,10 @@
           });
         }, 500);
       };
-      ctx.on('pointerdown', () => { if (!(vs && turn === 1)) go(); });
+      ctx.on('pointerdown', () => { if (ctx.mine(turn) && !busy && !ended) { ctx.send({ k: 'roll' }); go(); } });
       info(); ctx.say('Tap anywhere to roll');
       ctx.frame((t) => {
+        if (!ended && !busy && !ctx.mine(turn) && ctx.take(() => true)) go();
         x.clearRect(0, 0, w, h); snakeBoard(x, w);
         at.forEach((v, k) => { if (hop && hop.k === k) return; const [a, b] = cellAt(v, q); pawn(x, a + (k - (n - 1) / 2) * q * 0.17, b + q * 0.08, q * 0.24, SEAT[k]); });
         if (hop) { const f = Math.max(0, (t - hop.t0) / hop.ms), j = Math.floor(f); if (j >= hop.pts.length - 1) { const d = hop.done; hop = null; d(); } else { const a = hop.pts[j], b = hop.pts[j + 1], k = Math.max(0, f - j); pawn(x, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - (hop.ms < 300 ? Math.sin(k * Math.PI) * q * 0.6 : 0), q * 0.3, SEAT[hop.k]); } }

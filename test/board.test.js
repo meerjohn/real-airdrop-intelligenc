@@ -29,3 +29,17 @@ test('carrom: the queen needs a cover, a pocketed striker returns a coin', () =>
   r = Carrom.judge(r.state, []); assert.deepEqual(r.back, ['queen']); assert.equal(r.state.turn, 1);
   r = Carrom.judge({ turn: 0, left: [5, 9], queen: 'board', holder: null }, ['striker']); assert.deepEqual(r.back, [0]); assert.equal(r.state.left[0], 6);
 });
+
+test('eight-ball: groups, fouls and the black ball', () => {
+  const { Pool } = require('../site/bg-core.js');
+  let s = Pool.start();
+  let r = Pool.judge(s, 1, [3]); assert.equal(r.again, true); assert.equal(r.state.group[0], null, 'table stays open after the break');
+  r = Pool.judge(r.state, 1, [2]); assert.deepEqual(r.state.group, ['solid', 'stripe']);
+  r = Pool.judge(r.state, 9, []); assert.equal(r.foul, true); assert.equal(r.state.turn, 1); assert.equal(r.state.hand, true);
+  r = Pool.judge(r.state, 9, [0]); assert.equal(r.foul, true); assert.equal(r.state.turn, 0);
+  assert.equal(Pool.judge(r.state, 1, [8]).winner, 1, 'potting the black early loses');
+  const end = { turn: 0, group: ['solid', 'stripe'], on: [8, 9], breaking: false, hand: false };
+  assert.equal(Pool.judge(end, 8, [8]).winner, 0);
+  assert.equal(Pool.judge(end, 8, [8, 0]).winner, 1);
+  assert.equal(Pool.judge(Pool.start(), 1, [8]).respot, true);
+});

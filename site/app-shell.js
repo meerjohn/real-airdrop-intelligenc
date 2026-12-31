@@ -1,7 +1,8 @@
 // App feel around the existing screens: launch screen, first-run intro, transitions, Android back button, app download.
 (() => {
   const APK = 'https://github.com/meerjohn/real-airdrop-intelligenc/releases/download/android-test/RealAirdropIntelligence-test.apk';
-  const native = !!window.Capacitor?.isNativePlatform?.();
+  // inside the Android app the page is served from https://localhost with no port
+  const native = !!window.Capacitor?.isNativePlatform?.() || (location.hostname === 'localhost' && !location.port && /android/i.test(navigator.userAgent));
   const view = document.getElementById('view'), splash = document.getElementById('splash');
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -24,10 +25,14 @@
     const android = /android/i.test(navigator.userAgent);
     view.querySelector('.hero2').insertAdjacentHTML('beforebegin', `<div class="getapp"><img src="img/icon-192.png" alt=""><div><b>Get the app</b><small>${android ? 'Android test version' : 'Add it to your home screen'}</small></div>${android ? `<a class="btn pri" href="${APK}">Download</a>` : '<a class="btn pri" href="#install">Install</a>'}</div>`);
   }
+  // the installed app never asks to be installed
+  const tidy = () => { if (!standalone) return; document.querySelectorAll('a[href="#install"]').forEach((a) => (a.closest('#view .row, #view .kv, #view li') || a).remove()); };
+  if (standalone) new MutationObserver(tidy).observe(document.getElementById('side'), { childList: true, subtree: true });
   let shown = false;
   new MutationObserver(() => {
     if (!shown && view.querySelector('h1')) { shown = true; setTimeout(() => { splash?.classList.add('done'); intro(); }, navigator.webdriver ? 0 : 900); }
-    banner();
+    banner(); tidy();
+    if (standalone && location.hash === '#install') location.hash = '#home';
   }).observe(view, { childList: true });
 
   addEventListener('hashchange', () => { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); });
