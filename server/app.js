@@ -85,7 +85,7 @@ async function createApp(opts = {}) {
     const id = user?.id;
     return {
       account: user ? { email: user.email, uid: user.uid, admin: !!Admin.ROLES[user.role], bio: user.bio || '' } : null,
-      user: { wallet: user?.wallet || null, verified: !!user?.verifiedAt },
+      user: { wallet: user?.wallet || null, verified: user?.verifiedAt ? true : testVerified(user) ? 'test' : false },
       profile: user ? { uid: user.uid, code: user.code, username: user.username, fullName: user.fullName, avatar: user.avatar } : null,
       referral: await Ref.summary(db, id), arcade: await G.state(db, id), ...(await S.list(db)),
       entries: id ? await S.mine(db, id) : [], payments: id ? await pay.forUser(id) : [],
@@ -101,14 +101,21 @@ async function createApp(opts = {}) {
   const readCookie = (req) => String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
   const sameString = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+  // Screens hosted elsewhere (the Android app, the web preview). They sign in with a token, not a cookie.
+  const appOrigins = new Set(String(env.APP_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean));
+  const bearerOf = (req) => /^Bearer ([\w-]{20,})$/.exec(req.headers.authorization || '')?.[1] || '';
+  // Test network only: lets a linked wallet try joining while no identity provider is connected.
+  const testVerified = (user) => env.TEST_SKIP_VERIFY === 'true' && env.TON_NETWORK !== 'mainnet' && !!user?.wallet;
+
   async function api(req, res, url, send) {
     // Stored and compared only as a keyed fingerprint, never as the address itself.
     const ip = crypto.createHmac('sha256', secret).update(clientIp(req)).digest('base64url').slice(0, 22), route = req.method + ' ' + url.pathname.slice(4), q = url.searchParams;
     limit('ip:' + ip, 300);
     const writing = req.method !== 'GET' && req.method !== 'HEAD';
     // Cross-site requests are refused: the browser states the origin of every write.
-    if (writing && req.headers.origin && origin && req.headers.origin !== origin) DB.fail('ORIGIN', 'That request came from another site.', 403);
-    const token = readCookie(req), user = await auth.userFor(token);
+    const fromApp = appOrigins.has(req.headers.origin);
+    if (writing && req.headers.origin && origin && req.headers.origin !== origin && !fromApp) DB.fail('ORIGIN', 'That request came from another site.', 403);
+    const token = bearerOf(req) || readCookie(req), user = await auth.userFor(token);
     const video = route === 'POST /videos', picture = route === 'POST /files';
     if (video || picture) { if (!user) DB.fail('SIGN_IN', 'Sign in first.', 401); limit('up:' + user.id, 12); }
     else if (writing && !/^application\/json\b/.test(req.headers['content-type'] || 'application/json')) DB.fail('BAD_REQUEST', 'Send JSON.', 415);
@@ -129,9 +136,9 @@ async function createApp(opts = {}) {
       if (route === 'POST /auth/resend') { limit('mail:' + ip, 3); return send(200, await auth.resend(body.email)); }
       if (route === 'POST /auth/forgot') { limit('mail:' + ip, 3); return send(200, await auth.forgot(body.email)); }
       if (route === 'POST /auth/reset') return send(200, await auth.reset(body));
-      if (route === 'POST /auth/login') { const r = await auth.login(body, ip, req.headers['user-agent']); setCookie(res, r.token, r.maxAge); return send(200, {}); }
+      if (route === 'POST /auth/login') { const r = await auth.login(body, ip, req.headers['user-agent']); setCookie(res, r.token, r.maxAge); return send(200, fromApp ? { token: r.token } : {}); }
       if (route === 'POST /auth/logout') { await auth.logout(token); setCookie(res, '', 0); return send(200, {}); }
-      if (route === 'POST /auth/password') { if (!user) DB.fail('SIGN_IN', 'Sign in first.', 401); const r = await auth.change(user, body, ip, req.headers['user-agent']); setCookie(res, r.token, r.maxAge); return send(200, {}); }
+      if (route === 'POST /auth/password') { if (!user) DB.fail('SIGN_IN', 'Sign in first.', 401); const r = await auth.change(user, body, ip, req.headers['user-agent']); setCookie(res, r.token, r.maxAge); return send(200, fromApp ? { token: r.token } : {}); }
     }
 
     if (url.pathname.startsWith('/api/admin/')) {
@@ -171,7 +178,7 @@ async function createApp(opts = {}) {
     // There is no free registration: a seat is created only by a confirmed payment.
     if (route === 'POST /join/quote') {
       needWallet();
-      if (!user.verifiedAt) DB.fail('UNVERIFIED', 'Complete identity verification before joining.', 403);
+      if (!user.verifiedAt && !testVerified(user)) DB.fail('UNVERIFIED', 'Complete identity verification before joining.', 403);
       return send(201, await pay.quote(user, Number(body.slot)));
     }
     if (route === 'POST /join/confirm') {
@@ -218,8 +225,15 @@ async function createApp(opts = {}) {
     const send = (code, body) => { res.writeHead(code, { ...HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
     try {
       const url = new URL(req.url, 'http://x');
+      if (appOrigins.has(req.headers.origin)) {
+        res.setHeader('access-control-allow-origin', req.headers.origin); res.setHeader('vary', 'origin');
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, content-type, x-caption', 'access-control-max-age': '86400' });
+          return res.end();
+        }
+      }
       // Wallets and explorers read these from anywhere.
-      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return res.setHeader('access-control-allow-origin', '*'), send(200, { url: origin || 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: (origin || 'https://' + env.APP_DOMAIN) + '/img/icon-192.png' });
+      if (url.pathname === '/tonconnect-manifest.json' && env.APP_DOMAIN) return res.setHeader('access-control-allow-origin', '*'), send(200, { url: origin || 'https://' + env.APP_DOMAIN, name: 'REAL AIRDROP INTELLIGENCE', iconUrl: env.SITE_URL ? env.SITE_URL.replace(/\/$/, '') + '/img/icon-192.png' : (origin || 'https://' + env.APP_DOMAIN) + '/img/icon-192.png' });
       const meta = /^\/nft\/([ci])\/([A-Za-z0-9-]+)\.json$/.exec(url.pathname);
       if (meta) { const m = await nft.metadata(meta[1], meta[2]); res.setHeader('access-control-allow-origin', '*'); return m ? send(200, m) : send(404, { error: 'Not found.' }); }
       if (url.pathname.startsWith('/media/')) { limit('media:' + clientIp(req), 600); return await files.serve(req, res, url.pathname.slice(7), await auth.userFor(readCookie(req))); }

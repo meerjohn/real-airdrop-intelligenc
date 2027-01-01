@@ -45,13 +45,18 @@ function create({ db, env, mail, secret }) {
     await db.run('INSERT INTO email_tokens(tokenHash,userId,kind,expiresAt) VALUES(?,?,?,?)', sha(t), userId, kind, Date.now() + ttl);
     return t;
   }
-  const link = (page, t) => `${env.APP_URL}/#${page}?token=${t}`;
+  const site = () => String(env.SITE_URL || env.APP_URL).replace(/\/$/, '');
+  const link = (page, t) => `${site()}/#${page}?token=${t}`;
+  // Test network only, and only while no mail service is set up: accounts work without a confirmation email.
+  const openSignup = () => !mail.ready && env.ALLOW_UNCONFIRMED === 'true' && env.TON_NETWORK !== 'mainnet';
   const sendVerify = async (u) => mail.send(u.email, 'Confirm your email', `Welcome to REAL AIRDROP INTELLIGENCE.\n\nConfirm your email address by opening this link within 24 hours:\n${link('confirm', await emailToken(u.id, 'verify', 864e5))}\n\nIf you did not create an account, ignore this message.`);
+  const openAnswer = { message: 'Done. Sign in with your email and password.' };
   const sameAnswer = { message: 'If that address can be registered, a confirmation link is on its way. Check your inbox.' };
 
   async function register(body, ip) {
-    if (!mail.ready) fail('MAIL_OFF', 'Registration opens when email delivery is configured.', 503);
-    if (body.website) return sameAnswer; // hidden field only bots fill in
+    if (!mail.ready && !openSignup()) fail('MAIL_OFF', 'Registration opens when email delivery is configured.', 503);
+    const answer = openSignup() ? openAnswer : sameAnswer;
+    if (body.website) return answer; // hidden field only bots fill in
     const email = cleanEmail(body.email);
     validPassword(body.password, email);
     await solved(body.challenge, body.solution);
@@ -60,15 +65,16 @@ function create({ db, env, mail, secret }) {
     const hash = await hashPassword(body.password);
     const existing = await db.one('SELECT id,email,emailVerifiedAt FROM users WHERE lower(email)=?', email);
     if (existing) {
+      if (openSignup()) return openAnswer;
       // Never reveal whether an address is registered.
-      if (existing.emailVerifiedAt) await mail.send(email, 'You already have an account', `Someone tried to register with this address. You can sign in, or reset your password at ${env.APP_URL}/#forgot`);
+      if (existing.emailVerifiedAt) await mail.send(email, 'You already have an account', `Someone tried to register with this address. You can sign in, or reset your password at ${site()}/#account`);
       else await sendVerify(existing);
       return sameAnswer;
     }
     const u = { id: crypto.randomUUID(), email }, now = Date.now();
     await db.run('INSERT INTO users(id,email,passHash,createdAt,seenAt,uid,code,signupIp) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', u.id, email, hash, now, now, 'U-' + random(8), 'R-' + random(8), ip);
-    await sendVerify(u);
-    return { ...sameAnswer, userId: u.id };
+    if (!openSignup()) await sendVerify(u);
+    return { ...answer, userId: u.id };
   }
   async function useToken(t, kind) {
     const r = await db.one('DELETE FROM email_tokens WHERE tokenHash=? AND kind=? RETURNING userId,expiresAt', sha(String(t || '')), kind);
@@ -102,7 +108,7 @@ function create({ db, env, mail, secret }) {
       if (u) await db.run('UPDATE users SET failedLogins = failedLogins+1, lockedUntil = CASE WHEN failedLogins >= 4 THEN ? ELSE lockedUntil END WHERE id=?', now + 15 * 60000, u.id);
       fail('BAD_LOGIN', 'Email or password is incorrect.', 401);
     }
-    if (!u.emailVerifiedAt) fail('UNCONFIRMED', 'Confirm your email address first. Check your inbox.', 403);
+    if (!u.emailVerifiedAt && !openSignup()) fail('UNCONFIRMED', 'Confirm your email address first. Check your inbox.', 403);
     if (u.status !== 'active') fail('BANNED', 'This account is suspended. Contact support.', 403);
     await db.run('UPDATE users SET failedLogins=0, lockedUntil=0, seenAt=? WHERE id=?', now, u.id);
     return { token: await session(u.id, ip, agent), maxAge: SESSION / 1000 };

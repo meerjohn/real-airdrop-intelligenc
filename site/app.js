@@ -47,7 +47,7 @@ const VIEWS = {
   },
   slot() {
     const s = [...S.visible, ...S.history].find((x) => x.number === tab.slot) || current(), mine = S.entries.find((e) => e.slot === s.number), w = S.user?.wallet;
-    const preview = store.mode === 'preview', on = S.payment?.enabled;
+    const preview = store.mode === 'preview' && !store.live, on = S.payment?.enabled;
     const step = (ok, n, t2) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : n}</i><span>${t2}</span><span class="pill ${ok ? 'ok' : 'off'}">${ok ? 'Done' : 'Pending'}</span></li>`;
     return head(E.slotId(s.number), '<a class="btn" href="#slots">← All slots</a>') + `<section class="door-head">${seatRing(s)}<div><span class="eb">${s.campaign}</span><h2>${s.status === 'open' ? num(s.capacity - s.filled) + ' seats waiting' : 'This door is closed'}</h2><p>One seat per wallet. Your entry number is issued on confirmation.</p></div></section><div class="cols" style="margin-top:0"><div class="stack">${card(`${bar(s)}${kv([['Status', s.status === 'open' ? 'Open' : 'Full'], ['Capacity', num(s.capacity)], ['Registered', num(s.filled)], ['Remaining', num(s.capacity - s.filled)], ['Filled', (Math.floor((s.filled / s.capacity) * 1000) / 10) + '%'], ['Campaign', s.campaign]])}`)}${mine ? ticket(mine) : ''}</div>
     <div class="stack">${mine ? '' : card(`<h2>Humanity Proof · Join</h2><ol class="joinlist">${step(true, 1, 'Slot selected')}${step(!!w, 2, 'Wallet connected')}${step(!!S.user?.verified, 3, 'Verified')}</ol>${kv([['Joining fee', feeText()], ['Live rate', S.payment?.usdPerGram ? '1 GRAM = $' + S.payment.usdPerGram : 'Unavailable here'], ['Network fee (separate)', 'About 0.01 GRAM, shown by your wallet']])}
@@ -76,7 +76,7 @@ function render() {
   // The menu is grouped, with one coloured tile per page. A page missing from every group still shows under "More".
   const groups = [['My account', '#38e1ff', ['home', 'profile', 'wallet', 'account', 'install']], ['Earn', '#ffc857', ['tasks', 'airdrops']],
     ['Play & trade', '#43f5a8', ['games', 'markets']], ['Videos & creators', '#ff7ac8', ['discover', 'community', 'studio', 'market']], ['Information', '#a98bff', ['about', 'roadmap', 'faq', 'support', 'coin']]];
-  const names = new Map(nav); if (store.mode === 'server') names.set('account', 'Account');
+  const names = new Map(nav); if (store.mode === 'server' || store.live) names.set('account', 'Account');
   const parts = { missions: 'tasks', points: 'tasks', convert: 'tasks', slots: 'airdrops', campaigns: 'airdrops' };
   names.set('tasks', 'Earn'); names.set('airdrops', 'AirDrop');
   const grouped = new Set([...groups.flatMap((g) => g[2]), ...Object.keys(parts)]), rest = nav.map(([r]) => r).filter((r) => !grouped.has(r));
@@ -84,7 +84,7 @@ function render() {
   const tile = (r) => `<a href="#${r}" class="${r === (parts[route] || route) ? 'cur' : ''}${window.SOON?.includes(r) ? ' soon' : ''}"><i>${P(I[r] || I.profile)}</i><span>${names.get(r)}</span></a>`;
   $('#side').innerHTML = `<a class="brand" href="#home"><span class="mark"><img src="img/emblem.png" alt=""></span><span class="word"><b style="color:#fff">REAL AIRDROP</b><span>INTELLIGENCE</span></span></a><nav aria-label="Main">${groups.map(([title, color, list]) => [title, color, list.filter((r) => names.has(r))]).filter((g) => g[2].length).map(([title, color, list]) => `<section style="--g:${color}"><h3>${title}</h3><div>${list.map(tile).join('')}</div></section>`).join('')}</nav>`;
   $('#bottom').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['games', 'Games'], ['airdrops', 'AirDrop'], ['markets', 'Trade'], ['wallet', 'Wallet'], ['profile', 'Profile']].filter(([r]) => !S.hidden.includes(r)).map(([r, n]) => `<a href="#${r}" class="${r === route ? 'cur' : ''}">${P(I[r])}${n}</a>`).join('');
-  $('#view').innerHTML = (store.mode === 'preview' ? '<p class="small gold prev-note" style="margin:0 0 10px">Private preview · test data stays on this device</p>' : '') + VIEWS[route]();
+  $('#view').innerHTML = (store.mode === 'preview' ? `<p class="small gold prev-note" style="margin:0 0 10px">${!store.live ? 'Private preview · test data stays on this device' : store.offline ? 'Server not reachable · check your internet' : 'Test network · no real money'}</p>` : '') + VIEWS[route]();
   document.body.dataset.route = route;
   const n = $('#bell b'); if (n) { n.textContent = S.unread > 9 ? '9+' : S.unread || ''; }
   window.reveal?.();
@@ -106,7 +106,7 @@ const A = {
   pay: async (n) => {
     const say = (m) => { if ($('#pay-status')) $('#pay-status').textContent = m; };
     const e = await store.join(+n, say);
-    toast((store.mode === 'preview' ? 'Test entry created. ' : 'Payment confirmed. ') + e.slotId + ', entry ' + e.entry + '.'); tab.slot = +n;
+    toast((store.mode === 'preview' && !store.live ? 'Test entry created. ' : 'Payment confirmed. ') + e.slotId + ', entry ' + e.entry + '.'); tab.slot = +n;
   },
   check: async () => { const e = await store.check(ls.get('airdrop-pending'), (m) => { if ($('#pay-status')) $('#pay-status').textContent = m; }); toast('Payment confirmed. Entry ' + e.entry + '.'); },
   install: async () => { if (!installer) { toast('Use your browser menu: Add to Home screen.'); return 'keep'; } await installer.prompt(); installer = null; },
