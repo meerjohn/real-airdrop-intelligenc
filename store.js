@@ -34,7 +34,7 @@ function localStore() {
   return {
     mode: 'preview', testing,
     // Points in and out (spending is a negative entry), and conversion into coins.
-    book(points, reason) { d.ledger.push({ points, reason, at: Date.now() }); save(); },
+    book(points, reason) { d.ledger.push({ points, reason, at: Date.now(), app: 1 }); save(); },
     coins: () => d.coins || 0,
     convert(points, coins) { d.coins = (d.coins || 0) + coins; this.book(-points, 'Converted to coins'); },
     // Challenge games run on the device in the preview. Points stay on this device.
@@ -204,6 +204,9 @@ function joined(local, live) {
   const store = {
     ...local, live, config: live.config, send: live.send,
     call: (path, body, method) => (body || method ? changed(live.call)(path, body, method) : live.call(path)),
+    // Signed in: the server records it. Signed out: it stays on this device.
+    ...Object.fromEntries(['submit', 'submitRun', 'startChallenge', 'finishChallenge', 'saveProfile', 'refer'].map((name) => [name, (...args) =>
+      (last?.account ? changed(live[name]) : local[name]).apply(store, args)])),
     connect: changed(live.connect), disconnect: changed(live.disconnect), logout: changed(live.logout), join: changed(live.join), check: changed(live.check),
     async state() {
       const s = await state.call(this);
@@ -214,6 +217,12 @@ function joined(local, live) {
         } catch { last = null; this.offline = true; }
       }
       if (last) { for (const k of ['account', 'user', 'visible', 'history', 'entries', 'payments', 'rewards', 'payment']) s[k] = last[k]; s.signed = last.signed; }
+      // A signed-in member's tasks, points and game records are the server's. Games that run only on the
+      // device (bonuses, entry costs, conversions) still add their own entries on top.
+      if (last?.account) {
+        for (const k of ['tasks', 'completions', 'progress', 'arcade', 'referral', 'profile']) s[k] = last[k];
+        s.ledger = [...last.ledger, ...s.ledger.filter((l) => l.app && l.reason !== 'Welcome points')].sort((a, b) => a.at - b.at);
+      }
       else { s.account = null; s.user = { wallet: null, verified: false }; s.entries = []; s.payments = []; s.payment = { ...s.payment, enabled: false }; }
       return s;
     },
