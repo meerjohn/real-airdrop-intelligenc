@@ -5,14 +5,18 @@
   const CRYPTO = [['GRAM', 'Gram'], ['NOT', 'Notcoin'], ['DOGS', 'Dogs'], ['BTC', 'Bitcoin'], ['ETH', 'Ethereum'], ['BNB', 'BNB'], ['SOL', 'Solana'], ['XRP', 'XRP'], ['DOGE', 'Dogecoin'], ['TRX', 'TRON']];
   const FOREX = [['EUR/USD', 'Euro', 'FX:EURUSD'], ['GBP/USD', 'Pound', 'FX:GBPUSD'], ['USD/JPY', 'Yen', 'FX:USDJPY'], ['USD/CHF', 'Swiss franc', 'FX:USDCHF'], ['AUD/USD', 'Australian dollar', 'FX:AUDUSD'], ['USD/CAD', 'Canadian dollar', 'FX:USDCAD'], ['NZD/USD', 'New Zealand dollar', 'FX:NZDUSD'], ['XAU/USD', 'Gold', 'OANDA:XAUUSD'], ['XAG/USD', 'Silver', 'OANDA:XAGUSD']];
   const isFx = (s) => s.includes('/');
+  // Pairs with a real exchange feed (live bid, ask and candles). The rest of forex has a price only.
+  const BN = { 'EUR/USD': 'EURUSDT', 'XAU/USD': 'PAXGUSDT' };
+  const bsym = (s) => BN[s] || (isFx(s) ? '' : s + 'USDT');
+  const name_ = (pair) => Object.keys(BN).find((k) => BN[k] === pair) || pair.slice(0, -4);
   const price = {}, change = {}, seen = {}, book = {};
   const set = (s, p, c) => { if (!(p > 0)) return; price[s] = p; seen[s] = Date.now(); if (c !== undefined) change[s] = c; };
   // Crypto has a real bid and ask. The free forex and metal feeds give one price, so the demo adds a small spread.
   const SPREAD = (s) => (s === 'XAU/USD' ? price[s] * 0.00012 : s === 'XAG/USD' ? price[s] * 0.0006 : price[s] * 0.00008);
   const quote = (s, b, a) => { if (b > 0 && a >= b) { book[s] = { bid: b, ask: a, at: Date.now() }; set(s, (a + b) / 2); } };
-  const bid = (s) => (isFx(s) ? price[s] && price[s] - SPREAD(s) / 2 : book[s]?.bid);
-  const ask = (s) => (isFx(s) ? price[s] && price[s] + SPREAD(s) / 2 : book[s]?.ask);
-  const live = (s) => bid(s) > 0 && Date.now() - (isFx(s) ? seen[s] : book[s].at) < (isFx(s) ? 180000 : 30000);
+  const bid = (s) => (bsym(s) ? book[s]?.bid : price[s] && price[s] - SPREAD(s) / 2);
+  const ask = (s) => (bsym(s) ? book[s]?.ask : price[s] && price[s] + SPREAD(s) / 2);
+  const live = (s) => bid(s) > 0 && Date.now() - (bsym(s) ? book[s].at : seen[s]) < (isFx(s) ? 200000 : 30000);
   const fmt = (s, p = price[s]) => (!p ? '—' : p >= 1000 ? p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : p >= 20 ? p.toFixed(3) : p >= 0.1 ? p.toFixed(isFx(s) ? 5 : 4) : p.toPrecision(4));
   const usd = (v) => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = (c) => (c === undefined ? '' : `<em class="${c >= 0 ? 'up' : 'dn'}">${c >= 0 ? '▲' : '▼'} ${Math.abs(c).toFixed(2)}%</em>`);
@@ -61,38 +65,50 @@
   }
 
   // ---------- feeds ----------
-  let symbol = 'GRAM', frame = '1m', tabName = 'crypto', list = 'trade', candles = [], candleKey = '', ws = null, last = 0, timers = [], running = false, vol = 0.1, lev = 100, showMa = true;
+  let symbol = 'GRAM', frame = 'M1', tabName = 'crypto', list = 'trade', base = [], candles = [], candleKey = '', ws = null, last = 0, timers = [], running = false, vol = 0.1, lev = 100;
+  // [name, minutes, exchange interval it is built from]
+  const FRAMES = [['M1', 1, '1m'], ['M2', 2, '1m'], ['M3', 3, '3m'], ['M4', 4, '1m'], ['M5', 5, '5m'], ['M6', 6, '3m'], ['M10', 10, '5m'], ['M12', 12, '3m'], ['M15', 15, '15m'], ['M20', 20, '5m'], ['M30', 30, '30m'],
+    ['H1', 60, '1h'], ['H2', 120, '2h'], ['H3', 180, '1h'], ['H4', 240, '4h'], ['H6', 360, '6h'], ['H8', 480, '8h'], ['H12', 720, '12h'], ['D1', 1440, '1d'], ['W1', 10080, '1w'], ['MN', 43200, '1M']];
+  const tf = () => FRAMES.find((f) => f[0] === frame);
+  const BASE_MIN = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '2h': 120, '4h': 240, '6h': 360, '8h': 480, '12h': 720, '1d': 1440, '1w': 10080, '1M': 43200 };
+  function build(list_) {
+    const [, mins, from] = tf(); if (mins === BASE_MIN[from]) return list_;
+    const out = [], size_ = mins * 60000;
+    for (const k of list_) { const t = Math.floor(k.t / size_) * size_, end = out.at(-1); if (end && end.t === t) { end.h = Math.max(end.h, k.h); end.l = Math.min(end.l, k.l); end.c = k.c; end.v += k.v; } else out.push({ ...k, t }); }
+    return out;
+  }
+  const kline = (c) => ({ t: c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4], v: +c[5] });
   async function tickers() {
-    try { const q = encodeURIComponent(JSON.stringify(CRYPTO.map(([s]) => s + 'USDT'))); for (const t of await get(`${REST}/ticker/24hr?symbols=${q}`)) { const s = t.symbol.slice(0, -4); change[s] = +t.priceChangePercent; quote(s, +t.bidPrice, +t.askPrice); } paint(); } catch { /* shown as unavailable */ }
+    try { const q = encodeURIComponent(JSON.stringify([...CRYPTO.map(([s]) => s + 'USDT'), ...Object.values(BN)])); for (const t of await get(`${REST}/ticker/24hr?symbols=${q}`)) { const s = name_(t.symbol); change[s] = +t.priceChangePercent; quote(s, +t.bidPrice, +t.askPrice); } paint(); } catch { /* shown as unavailable */ }
   }
   async function forex() {
-    try { const d = await get('https://api.fxratesapi.com/latest?base=USD&currencies=EUR,GBP,JPY,CHF,AUD,CAD,NZD'); for (const [s] of FOREX.slice(0, 7)) { const [a, b] = s.split('/'), rate = d.rates[a === 'USD' ? b : a]; if (rate) set(s, a === 'USD' ? rate : 1 / rate); } paint(); } catch { /* shown as unavailable */ }
+    try { const d = await get('https://api.fxratesapi.com/latest?base=USD&currencies=EUR,GBP,JPY,CHF,AUD,CAD,NZD'); for (const [s] of FOREX.slice(0, 7).filter(([x]) => !BN[x])) { const [a, b] = s.split('/'), rate = d.rates[a === 'USD' ? b : a]; if (rate) set(s, a === 'USD' ? rate : 1 / rate); } paint(); } catch { /* shown as unavailable */ }
   }
   async function metals() {
-    for (const [s] of FOREX.slice(7)) try { set(s, +(await get('https://api.gold-api.com/price/' + s.slice(0, 3))).price); } catch { /* shown as unavailable */ }
+    for (const [s] of FOREX.slice(7).filter(([x]) => !BN[x])) try { set(s, +(await get('https://api.gold-api.com/price/' + s.slice(0, 3))).price); } catch { /* shown as unavailable */ }
     paint();
   }
   async function history() {
-    if (isFx(symbol)) return;
+    const pair = bsym(symbol); if (!pair || !over) return;
     const key = symbol + frame; candleKey = key;
-    try { const k = await get(`${REST}/klines?symbol=${symbol}USDT&interval=${frame}&limit=500`); if (candleKey === key) { candles = k.map((c) => ({ t: c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4] })); draw(true); } } catch { /* retried by the poll below */ }
+    try { const k = await get(`${REST}/klines?symbol=${pair}&interval=${tf()[2]}&limit=1000`); if (candleKey === key && symbol + frame === key) { base = k.map(kline); candles = build(base); draw(true); } } catch { const n = over?.querySelector('.mtx-note'); if (n) n.textContent = 'Chart data could not be loaded. Trying again…'; }
   }
   function candle(c) {
-    const end = candles.at(-1); if (!end || c.t < end.t) return;
-    if (end.t === c.t) candles[candles.length - 1] = c; else candles.push(c);
-    draw(false);
+    const end = base.at(-1); if (!end || c.t < end.t) return;
+    if (end.t === c.t) base[base.length - 1] = c; else base.push(c);
+    const before = candles.length; candles = build(base); draw(candles.length - before > 1);
   }
   let dirty = false;
   const soon = () => { if (!dirty) { dirty = true; setTimeout(() => { dirty = false; paint(); }, 250); } };
   function socket() {
     ws?.close(); if (!running) return;
-    const streams = CRYPTO.flatMap(([s]) => [`${s.toLowerCase()}usdt@miniTicker`, `${s.toLowerCase()}usdt@bookTicker`]); if (!isFx(symbol)) streams.push(`${symbol.toLowerCase()}usdt@kline_${frame}`);
+    const streams = [...CRYPTO.map(([s]) => s + 'USDT'), ...Object.values(BN)].flatMap((x) => [`${x.toLowerCase()}@miniTicker`, `${x.toLowerCase()}@bookTicker`]); if (over && bsym(symbol)) streams.push(`${bsym(symbol).toLowerCase()}@kline_${tf()[2]}`);
     const mine = new WebSocket(WS + streams.join('/')); ws = mine;
     mine.onmessage = (e) => {
       const m = JSON.parse(e.data), d = m.data; if (!d) return; last = Date.now();
-      if (m.stream.endsWith('@bookTicker')) quote(d.s.slice(0, -4), +d.b, +d.a);
-      else if (d.e === '24hrMiniTicker') change[d.s.slice(0, -4)] = (d.c / d.o - 1) * 100;
-      else if (d.e === 'kline' && candleKey === d.s.slice(0, -4) + d.k.i) candle({ t: d.k.t, o: +d.k.o, h: +d.k.h, l: +d.k.l, c: +d.k.c });
+      if (m.stream.endsWith('@bookTicker')) quote(name_(d.s), +d.b, +d.a);
+      else if (d.e === '24hrMiniTicker') change[name_(d.s)] = (d.c / d.o - 1) * 100;
+      else if (d.e === 'kline' && candleKey === symbol + frame && d.s === bsym(symbol) && d.k.i === tf()[2]) candle({ t: d.k.t, o: +d.k.o, h: +d.k.h, l: +d.k.l, c: +d.k.c, v: +d.k.v });
       soon();
     };
     mine.onclose = () => { if (running && ws === mine) setTimeout(() => ws === mine && socket(), 3000); };
@@ -101,40 +117,102 @@
   async function poll() {
     if (Date.now() - last < 4000) return;
     await tickers();
-    if (isFx(symbol) || !view.querySelector('#mk-chart')) return;
-    if (!candles.length) return history();
-    try { const key = candleKey; const k = await get(`${REST}/klines?symbol=${symbol}USDT&interval=${frame}&limit=2`); if (key === candleKey) for (const c of k) candle({ t: c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4] }); } catch { /* next round */ }
+    if (!over || !bsym(symbol)) return;
+    if (candleKey !== symbol + frame || !base.length) return history();
+    try { const key = candleKey; const k = await get(`${REST}/klines?symbol=${bsym(symbol)}&interval=${tf()[2]}&limit=2`); if (key === candleKey) for (const c of k) candle(kline(c)); } catch { /* next round */ }
   }
   function start() {
     if (running) return; running = true;
-    tickers(); forex(); metals(); socket(); history();
-    timers = [setInterval(forex, 60000), setInterval(metals, 30000), setInterval(poll, 2000)];
+    tickers(); forex(); metals(); socket();
+    timers = [setInterval(forex, 150000), setInterval(metals, 30000), setInterval(poll, 2000)];
   }
-  function stop() { running = false; timers.forEach(clearInterval); ws?.close(); ws = null; unchart(); }
+  function stop() { running = false; timers.forEach(clearInterval); ws?.close(); ws = null; shut(); }
 
-  // ---------- chart ----------
-  let chart = null, series = null, ma = null, lines = [], lineKey = '';
+  // ---------- full screen chart ----------
+  let over = null, chart = null, series = null, studies = [], lines = [], lineKey = '', shapes = [], tool = '', first = null, outside = false;
   const local = (t) => t / 1000 - new Date(t).getTimezoneOffset() * 60;
   const bar = (k) => ({ time: local(k.t), open: k.o, high: k.h, low: k.l, close: k.c });
-  const avg = (i) => ({ time: local(candles[i].t), value: candles.slice(i - 19, i + 1).reduce((a, k) => a + k.c, 0) / 20 });
   const digits = (p) => (p >= 1000 ? 2 : p >= 20 ? 3 : p >= 0.1 ? 4 : Math.min(10, 3 - Math.floor(Math.log10(p))));
-  function unchart() { chart?.remove(); chart = series = ma = null; lines = []; lineKey = ''; }
+  const stored = (key, other) => { try { return JSON.parse(localStorage.getItem(key)) || other; } catch { return other; } };
+  const store_ = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* full */ } };
+  let picked = new Set(stored('airdrop-ind', ['MA']));
+
+  // Indicators: each returns one value (or nothing) per candle.
+  const sma = (a, n) => a.map((_, i) => (i < n - 1 ? null : a.slice(i - n + 1, i + 1).reduce((x, y) => x + y, 0) / n));
+  const ema = (a, n) => { let e = null; return a.map((v, i) => { e = e === null ? v : e + (v - e) * (2 / (n + 1)); return i < n - 1 ? null : e; }); };
+  const bands = (a, k) => { const m = sma(a, 20); return m.map((v, i) => (v === null ? null : v + k * Math.sqrt(a.slice(i - 19, i + 1).reduce((x, y) => x + (y - v) ** 2, 0) / 20))); };
+  const rsi = (a) => { let up = 0, dn = 0; return a.map((v, i) => { if (!i) return null; const d = v - a[i - 1], n = Math.min(i, 14); up += (Math.max(d, 0) - up) / n; dn += (Math.max(-d, 0) - dn) / n; return i < 14 ? null : 100 - 100 / (1 + up / (dn || 1e-12)); }); };
+  const macd = (a) => { const f = ema(a, 12), s_ = ema(a, 26), m = a.map((_, i) => (s_[i] === null ? null : f[i] - s_[i])), sig = ema(m.map((v) => v ?? 0), 9).map((v, i) => (i < 33 ? null : v)); return [m, sig, m.map((v, i) => (sig[i] === null ? null : v - sig[i]))]; };
+  const INDICATORS = [['MA', 'Moving average (20)'], ['EMA', 'EMA 9 and 50'], ['BOLL', 'Bollinger bands'], ['VOL', 'Volume'], ['RSI', 'RSI (14)'], ['MACD', 'MACD']];
+  function study() {
+    const L = window.LightweightCharts; if (!chart || !candles.length) return;
+    studies.forEach((x) => chart.removeSeries(x)); studies = [];
+    const close = candles.map((k) => k.c), d = digits(close.at(-1));
+    const put = (values, color, pane = 0, type = L.LineSeries, opts = {}) => {
+      const sr = chart.addSeries(type, { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'price', precision: pane ? (opts.p ?? d) : d, minMove: 10 ** -(pane ? (opts.p ?? d) : d) }, ...opts }, pane);
+      sr.setData(values.map((v, i) => (v === null ? null : { time: local(candles[i].t), value: v, ...(opts.colors ? { color: opts.colors(v, i) } : {}) })).filter(Boolean)); studies.push(sr); return sr;
+    };
+    let pane = 1;
+    if (picked.has('MA')) put(sma(close, 20), '#ffd66b');
+    if (picked.has('EMA')) { put(ema(close, 9), '#38e1ff'); put(ema(close, 50), '#ff7ac8'); }
+    if (picked.has('BOLL')) { put(bands(close, 2), '#a98bff'); put(bands(close, -2), '#a98bff'); put(sma(close, 20), 'rgba(169,139,255,.5)'); }
+    if (picked.has('VOL')) put(candles.map((k) => k.v), '#5b7cff', pane++, L.HistogramSeries, { p: 2, colors: (v, i) => (candles[i].c >= candles[i].o ? 'rgba(34,217,154,.7)' : 'rgba(255,77,109,.7)') });
+    if (picked.has('RSI')) { const sr = put(rsi(close), '#ffd66b', pane++, L.LineSeries, { p: 1 }); for (const level of [70, 30]) sr.createPriceLine({ price: level, color: '#5a66a8', lineStyle: 2, lineWidth: 1, axisLabelVisible: false }); }
+    if (picked.has('MACD')) { const [m, sig, hist] = macd(close), p = d + 1; put(hist, '#5b7cff', pane, L.HistogramSeries, { p, colors: (v) => (v >= 0 ? 'rgba(34,217,154,.6)' : 'rgba(255,77,109,.6)') }); put(m, '#38e1ff', pane, L.LineSeries, { p }); put(sig, '#ff9a3d', pane, L.LineSeries, { p }); pane++; }
+    chart.panes().forEach((x, i) => x.setStretchFactor(i ? 1 : 3));
+  }
+
+  // Lines the trader draws, remembered for each symbol.
+  const key_ = () => 'airdrop-draw-' + symbol;
+  let trend = [], flat = [];
+  function drawings() {
+    const L = window.LightweightCharts; if (!series || !candles.length) return;
+    trend.forEach((x) => chart.removeSeries(x)); trend = []; flat.forEach((x) => series.removePriceLine(x)); flat = [];
+    const at = (t) => { let best = candles[0]; for (const k of candles) if (Math.abs(k.t - t) < Math.abs(best.t - t)) best = k; return local(best.t); };
+    const level = (price_, color, title) => flat.push(series.createPriceLine({ price: price_, color, title, lineWidth: 2, lineStyle: 0, axisLabelVisible: true }));
+    for (const x of shapes) {
+      if (x.k === 'h') level(x.p, x.color, x.title);
+      else if (x.k === 'f') for (const f of [0, 0.236, 0.382, 0.5, 0.618, 1]) level(x.b.p - (x.b.p - x.a.p) * f, 'rgba(255,214,107,.75)', (f * 100).toFixed(1) + '%');
+      else { const pts = [x.a, x.b].map((q) => ({ time: at(q.t), value: q.p })).sort((a, b) => a.time - b.time); if (pts[0].time === pts[1].time) continue; const sr = chart.addSeries(L.LineSeries, { color: '#fff', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null }); sr.setData(pts); trend.push(sr); }
+    }
+  }
+  const HINT = { h: 'Tap the price for your line', s: 'Tap the support price', r: 'Tap the resistance price', t: 'Tap the start of the trend line', f: 'Tap the swing start' };
+  const note = (text) => { const n = over?.querySelector('.mtx-note'); if (n) n.textContent = text; };
+  function tapped(param) {
+    if (!tool || !param.point || (param.paneIndex ?? 0) !== 0) return;
+    const p = series.coordinateToPrice(param.point.y), i = Math.max(0, Math.min(candles.length - 1, Math.round(chart.timeScale().coordinateToLogical(param.point.x) ?? candles.length - 1)));
+    if (p === null) return; const q = { t: candles[i].t, p };
+    if (tool === 'h' || tool === 's' || tool === 'r') shapes.push({ k: 'h', p, color: tool === 's' ? '#22d99a' : tool === 'r' ? '#ff4d6d' : '#ffffff', title: tool === 's' ? 'Support' : tool === 'r' ? 'Resistance' : '' });
+    else if (!first) { first = q; return note('Now tap the second point'); }
+    else shapes.push({ k: tool, a: first, b: q });
+    tool = ''; first = null; note(''); store_(key_(), shapes); drawings();
+  }
+
+  function unchart() { chart?.remove(); chart = series = null; studies = []; trend = []; flat = []; lines = []; lineKey = ''; }
   function makeChart() {
-    unchart(); const el = view.querySelector('#mk-chart'), L = window.LightweightCharts; if (!el || !L) return;
-    chart = L.createChart(el, { autoSize: true, layout: { background: { color: '#060a24' }, textColor: '#9fb0e8', attributionLogo: false }, grid: { vertLines: { color: 'rgba(143,170,255,.1)' }, horzLines: { color: 'rgba(143,170,255,.1)' } },
-      crosshair: { mode: 0 }, rightPriceScale: { borderColor: '#26306b' }, timeScale: { borderColor: '#26306b', timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 7 }, handleScroll: { vertTouchDrag: false } });
+    unchart(); const el = over?.querySelector('.mtx-chart'), L = window.LightweightCharts; if (!el) return;
+    const own = bsym(symbol) && !outside && L;
+    over.querySelectorAll('[data-menu="frames"],[data-menu="ind"],[data-menu="draw"]').forEach((b) => (b.hidden = !own));
+    if (!own) {
+      const tv = bsym(symbol) && !isFx(symbol) ? 'BINANCE:' + bsym(symbol) : [...FOREX].find(([s]) => s === symbol)[2], m = tf()[1], iv = m === 43200 ? 'M' : m === 10080 ? 'W' : m === 1440 ? 'D' : m;
+      el.innerHTML = `<iframe title="${symbol} chart by TradingView" referrerpolicy="origin" allow="fullscreen" src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(tv)}&interval=${iv}&theme=dark&style=1&hidesidetoolbar=0&symboledit=0&saveimage=0&withdateranges=1"></iframe>`;
+      return note(bsym(symbol) ? 'TradingView: use its own toolbar for tools and indicators.' : 'This pair uses the TradingView chart; its toolbar has the drawing tools and indicators.');
+    }
+    el.innerHTML = '';
+    chart = L.createChart(el, { autoSize: true, layout: { background: { color: '#060a24' }, textColor: '#9fb0e8', attributionLogo: false, panes: { separatorColor: '#26306b' } }, grid: { vertLines: { color: 'rgba(143,170,255,.1)' }, horzLines: { color: 'rgba(143,170,255,.1)' } },
+      crosshair: { mode: 0 }, rightPriceScale: { borderColor: '#26306b' }, timeScale: { borderColor: '#26306b', timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 7 } });
     series = chart.addSeries(L.CandlestickSeries, { upColor: '#22d99a', downColor: '#ff4d6d', wickUpColor: '#22d99a', wickDownColor: '#ff4d6d', borderVisible: false });
-    ma = chart.addSeries(L.LineSeries, { color: '#ffd66b', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, visible: showMa });
+    chart.subscribeClick(tapped);
+    note(BN[symbol] ? `Prices from Binance ${BN[symbol]}${symbol === 'XAU/USD' ? ' (gold token)' : ''}. Charts by TradingView Lightweight Charts.` : 'Live data from Binance. Charts by TradingView Lightweight Charts.');
     draw(true);
   }
   function draw(all) {
     if (!series || candleKey !== symbol + frame || !candles.length) return;
     const n = candles.length - 1;
-    if (all) {
-      const d = digits(candles[n].c); for (const sr of [series, ma]) sr.applyOptions({ priceFormat: { type: 'price', precision: d, minMove: 10 ** -d } });
-      series.setData(candles.map(bar)); ma.setData(candles.map((_, i) => i).filter((i) => i >= 19).map(avg)); marks();
-    } else { series.update(bar(candles[n])); if (n >= 19) ma.update(avg(n)); }
+    if (all) { const d = digits(candles[n].c); series.applyOptions({ priceFormat: { type: 'price', precision: d, minMove: 10 ** -d } }); series.setData(candles.map(bar)); study(); drawings(); lineKey = ''; marks(); }
+    else { series.update(bar(candles[n])); if (Date.now() - studied > 2000) { studied = Date.now(); study(); } }
   }
+  let studied = 0;
   // Open positions, stops and pending orders drawn across the chart.
   function marks() {
     if (!series) return;
@@ -144,6 +222,33 @@
     const key = JSON.stringify(want); if (key === lineKey) return; lineKey = key;
     lines.forEach((l) => series.removePriceLine(l)); lines = want.map(([price_, color, title]) => series.createPriceLine({ price: price_, color, title, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
   }
+
+  const ticket = () => `<div class="mk-one"><button type="button" class="mk-sell" data-side="-1"><small>SELL</small><b class="mk-bidv">—</b></button><label>Lots<span><button type="button" data-step="-1" aria-label="Less volume">−</button><input class="mk-vol" type="number" inputmode="decimal" step="0.01" min="0.01" value="${lots(vol)}"><button type="button" data-step="1" aria-label="More volume">+</button></span></label><button type="button" class="mk-buy" data-side="1"><small>BUY</small><b class="mk-askv">—</b></button></div>`;
+  function menu(kind) {
+    const box = over.querySelector('.mtx-menu'); if (!kind || box.dataset.kind === kind) { box.hidden = true; box.dataset.kind = ''; return; }
+    box.dataset.kind = kind; box.hidden = false;
+    box.innerHTML = kind === 'frames' ? `<div class="mtx-grid">${FRAMES.map(([f]) => `<button type="button" data-frame="${f}" class="${f === frame ? 'on' : ''}">${f}</button>`).join('')}</div>`
+      : kind === 'ind' ? `<div class="mtx-list">${INDICATORS.map(([k, n]) => `<button type="button" data-ind="${k}" class="${picked.has(k) ? 'on' : ''}">${picked.has(k) ? '✓ ' : ''}${n}</button>`).join('')}</div>`
+        : `<div class="mtx-list">${[['s', '🟢 Support line'], ['r', '🔴 Resistance line'], ['t', '📈 Trend line'], ['h', '➖ Horizontal line'], ['f', '🔱 Fibonacci']].map(([k, n]) => `<button type="button" data-tool="${k}">${n}</button>`).join('')}<button type="button" data-undo>↩ Undo</button><button type="button" data-wipe>🗑 Remove all</button></div>`;
+  }
+  function open_() {
+    if (over) return;
+    shapes = stored(key_(), []); outside = false; base = []; candles = []; tool = ''; first = null;
+    over = document.createElement('div'); over.className = 'mtx'; over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', symbol + ' chart');
+    over.innerHTML = `<header><b translate="no">${symbol}</b><span data-px="${symbol}" translate="no">${fmt(symbol)}</span><i data-ch="${symbol}">${pct(change[symbol])}</i><button type="button" data-shut aria-label="Close chart">✕</button></header>
+      <nav><button type="button" data-menu="frames" translate="no">${frame} ▾</button><button type="button" data-menu="ind">ƒ Indicators</button><button type="button" data-menu="draw">✎ Draw</button>${bsym(symbol) ? '<button type="button" data-tv>TradingView</button>' : ''}</nav>
+      <div class="mtx-menu" hidden></div><div class="mtx-chart"></div><p class="mtx-note"></p>${ticket()}`;
+    over.addEventListener('click', tap); document.body.append(over); document.body.classList.add('charting');
+    history_.pushState({ chart: 1 }, '');
+    makeChart(); socket(); history(); paint();
+  }
+  function shut(fromBack) {
+    if (!over) return; unchart(); over.remove(); over = null; document.body.classList.remove('charting');
+    if (fromBack !== true && history_.state?.chart) history_.back();
+    if (running) socket();
+  }
+  const history_ = window.history; // "history" in this file is the candle loader
+  window.addEventListener('popstate', () => shut(true));
 
   function canvasOf(c, h) { const w = c.clientWidth, d = Math.min(2, devicePixelRatio || 1); if (!w) return null; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return { g, w, h }; }
   const sparks = {};
@@ -155,18 +260,19 @@
   }
   function paint() {
     if (!view.querySelector('[data-mk]')) return;
-    view.querySelectorAll('[data-px]').forEach((n) => (n.textContent = (isFx(n.dataset.px) ? '' : '$') + fmt(n.dataset.px)));
-    view.querySelectorAll('[data-ch]').forEach((n) => (n.innerHTML = pct(change[n.dataset.ch])));
+    [...view.querySelectorAll('[data-px]'), ...(over ? over.querySelectorAll('[data-px]') : [])].forEach((n) => (n.textContent = (isFx(n.dataset.px) ? '' : '$') + fmt(n.dataset.px)));
+    [...view.querySelectorAll('[data-ch]'), ...(over ? over.querySelectorAll('[data-ch]') : [])].forEach((n) => (n.innerHTML = pct(change[n.dataset.ch])));
     view.querySelectorAll('[data-spark]').forEach(spark);
     if (!view.querySelector('#mk')) return;
     if (rules()) account();
-    const st = stats(), put = (id, v) => { const n = view.querySelector(id); if (n) n.textContent = v; };
+    const st = stats(), all = (sel) => [...view.querySelectorAll(sel), ...(over ? over.querySelectorAll(sel) : [])];
+    const put = (sel, v) => all(sel).forEach((n) => (n.textContent = v));
     put('#mk-eq', usd(st.equity)); put('#mk-bal', usd(acc.balance)); put('#mk-margin', usd(st.used)); put('#mk-free', usd(st.free)); put('#mk-level', st.used ? st.level.toFixed(0) + '%' : '—');
     const o = view.querySelector('#mk-pnl'); if (o) { o.textContent = usd(st.profit); o.className = st.profit >= 0 ? 'up' : 'dn'; }
     view.querySelectorAll('[data-pnl]').forEach((n) => { const p = acc.open.find((q) => q.id === +n.dataset.pnl); if (p) { const v = pnl(p); n.textContent = usd(v); n.className = v >= 0 ? 'up' : 'dn'; } });
     view.querySelectorAll('[data-now]').forEach((n) => { const p = acc.open.find((q) => q.id === +n.dataset.now); if (p) n.textContent = fmt(p.s, closing(p)); });
     const b = bid(symbol), a = ask(symbol);
-    put('#mk-bid', fmt(symbol, b)); put('#mk-ask', fmt(symbol, a)); put('#mk-spread', b ? 'Spread ' + fmt(symbol, a - b || 0).replace(/^—$/, '0') : 'Waiting for price…');
+    put('.mk-bidv', fmt(symbol, b)); put('.mk-askv', fmt(symbol, a)); put('#mk-spread', b ? 'Spread ' + fmt(symbol, a - b || 0).replace(/^—$/, '0') : 'Waiting for price…');
     view.querySelectorAll('[data-q]').forEach((n) => { const q = n.dataset.q; n.innerHTML = `<s>${fmt(q, bid(q))}</s><s>${fmt(q, ask(q))}</s>`; });
     marks();
   }
@@ -190,22 +296,18 @@
   }
   function detail() {
     const el = view.querySelector('#mk-detail'); if (!el) return;
-    const [, name, tv] = [...CRYPTO, ...FOREX].find(([s]) => s === symbol);
-    unchart();
-    el.innerHTML = `<div class="mk-title"><div><b>${symbol}${isFx(symbol) ? '' : '/USDT'}</b><small>${name}</small></div><div><b data-px="${symbol}">${fmt(symbol)}</b><i data-ch="${symbol}">${pct(change[symbol])}</i></div></div>`
-      + (isFx(symbol) ? ''
-        : `<div class="mk-frames">${[['1m', 'M1'], ['5m', 'M5'], ['15m', 'M15'], ['30m', 'M30'], ['1h', 'H1'], ['4h', 'H4'], ['1d', 'D1']].map(([f, n]) => `<button type="button" class="${f === frame ? 'on' : ''}" data-frame="${f}">${n}</button>`).join('')}<button type="button" class="${showMa ? 'on' : ''}" data-ma>MA</button></div>`)
-      + `<div class="mk-one"><button type="button" class="mk-sell" data-side="-1"><small>SELL</small><b id="mk-bid">—</b></button><label>Lots<span><button type="button" data-step="-1" aria-label="Less volume">−</button><input id="mk-vol" type="number" inputmode="decimal" step="0.01" min="0.01" value="${lots(vol)}"><button type="button" data-step="1" aria-label="More volume">+</button></span></label><button type="button" class="mk-buy" data-side="1"><small>BUY</small><b id="mk-ask">—</b></button></div><p class="small mut mk-spread" id="mk-spread"></p>`
-      + (isFx(symbol) ? `<iframe title="${symbol} live chart" loading="lazy" referrerpolicy="origin" src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(tv)}&interval=1&theme=dark&style=1&hidesidetoolbar=1&saveimage=0&withdateranges=0"></iframe><p class="small mut">Chart by TradingView. The demo trade price updates about once a minute and can differ from the chart. Forex closes at weekends and holidays.</p>`
-        : `<div id="mk-chart" aria-label="${symbol} candlestick chart"></div><p class="small mut">Live data from Binance. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts.</p>`)
+    const [, name] = [...CRYPTO, ...FOREX].find(([s]) => s === symbol);
+    el.innerHTML = `<button type="button" class="mk-title" data-chart><div><b>${symbol}${isFx(symbol) ? '' : '/USDT'}</b><small>${name}</small></div><div><b data-px="${symbol}">${fmt(symbol)}</b><i data-ch="${symbol}">${pct(change[symbol])}</i></div></button>`
+      + `<button type="button" class="btn pri mk-open" data-chart>📈 Open chart</button>`
+      + ticket() + '<p class="small mut mk-spread" id="mk-spread"></p>'
       + `<details class="mk-adv"><summary>Stop loss, take profit, pending order</summary><div class="mk-order"><label>Stop loss<input id="mk-sl" type="number" inputmode="decimal" step="any" placeholder="price"></label><label>Take profit<input id="mk-tp" type="number" inputmode="decimal" step="any" placeholder="price"></label><label>Pending price<input id="mk-at" type="number" inputmode="decimal" step="any" placeholder="empty = now"></label><label>Leverage<select id="mk-lev">${[1, 10, 50, 100, 500].map((v) => `<option value="${v}" ${v === lev ? 'selected' : ''}>1:${v}</option>`).join('')}</select></label></div></details>`;
-    if (!isFx(symbol)) makeChart();
     paint();
   }
   VIEWS.markets = () => {
     if (X.query?.s && [...CRYPTO, ...FOREX].some(([s]) => s === X.query.s)) { symbol = X.query.s; tabName = isFx(symbol) ? 'forex' : 'crypto'; }
     return `<div id="mk" data-mk>${X.head('Live Markets', '<span class="pill wait">DEMO TRADING</span>')}<section class="card" id="mk-detail"></section>
       <section class="card"><div class="tabs mk-tabs"><button type="button" class="btn on" data-list="trade">Trade</button><button type="button" class="btn" data-list="history">History</button></div><div id="mk-acc"></div><div id="mk-pos"></div></section>
+      <section class="card mk-live"><div class="row between"><h2>Live account</h2><span class="pill wait">Coming soon</span></div><p class="small mut">Real money trading, deposits by P2P or card, and ID checks are not open. The app does not ask for your CNIC or card details.</p><button type="button" class="btn" disabled>Open live account</button></section>
       <div class="tabs mk-tabs"><button type="button" class="btn ${tabName === 'crypto' ? 'on' : ''}" data-tab="crypto">Crypto</button><button type="button" class="btn ${tabName === 'forex' ? 'on' : ''}" data-tab="forex">Forex &amp; metals</button></div>
       <div class="mk-cols"><span>Symbol</span><span>Bid</span><span>Ask</span></div><div class="mk-list">${(tabName === 'crypto' ? CRYPTO : FOREX).map(row).join('')}</div></div>`;
   };
@@ -218,7 +320,7 @@
 
   const num = (id) => +view.querySelector(id)?.value || 0;
   function order(side) {
-    vol = Math.round(num('#mk-vol') * 100) / 100; lev = num('#mk-lev') || 100;
+    vol = Math.round(vol * 100) / 100; lev = num('#mk-lev') || 100;
     if (!acc.claimed) return X.toast('Claim your demo dollars first.');
     if (!live(symbol)) return X.toast('Live price is not available yet.');
     if (!(vol >= 0.01)) return X.toast('Volume must be at least 0.01 lot.');
@@ -228,29 +330,39 @@
     else { const e = openPos(o); if (e) return X.toast(e); X.toast(`${side > 0 ? 'Bought' : 'Sold'} ${lots(vol)} ${symbol} at ${fmt(symbol, now)}`); }
     list = 'trade'; account(); paint();
   }
-  view.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-sym],[data-tab],[data-list],[data-frame],[data-ma],[data-step],[data-side],[data-close],[data-close-all],[data-cancel],[data-mk-claim]'); if (!b || !view.querySelector('#mk')) return;
+  function tap(e) {
+    const b = e.target.closest('[data-sym],[data-tab],[data-list],[data-chart],[data-shut],[data-menu],[data-tv],[data-frame],[data-ind],[data-tool],[data-undo],[data-wipe],[data-step],[data-side],[data-close],[data-close-all],[data-cancel],[data-mk-claim]'); if (!b || !(over || view.querySelector('#mk'))) return;
     const d = b.dataset;
-    if (d.sym) { symbol = d.sym; candles = []; view.querySelectorAll('.mk-row').forEach((n) => n.classList.toggle('on', n === b)); detail(); socket(); history(); view.querySelector('#mk-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (d.sym) { symbol = d.sym; view.querySelectorAll('.mk-row').forEach((n) => n.classList.toggle('on', n === b)); detail(); view.querySelector('#mk-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (d.tab) { tabName = d.tab; view.querySelectorAll('[data-tab]').forEach((n) => n.classList.toggle('on', n === b)); view.querySelector('.mk-list').innerHTML = (tabName === 'crypto' ? CRYPTO : FOREX).map(row).join(''); view.querySelector('.mk-row').click(); }
     else if (d.list) { list = d.list; account(); paint(); }
-    else if (d.frame) { frame = d.frame; candles = []; detail(); socket(); history(); }
-    else if (d.ma !== undefined) { showMa = !showMa; b.classList.toggle('on', showMa); ma?.applyOptions({ visible: showMa }); }
-    else if (d.step) { const el = view.querySelector('#mk-vol'), v = +el.value || 0, step = (d.step > 0 ? v >= 1 : v > 1) ? 0.1 : 0.01; vol = Math.max(0.01, Math.round((v + d.step * step) * 100) / 100); el.value = lots(vol); }
+    else if (d.chart !== undefined) open_();
+    else if (d.shut !== undefined) shut();
+    else if (d.menu) menu(d.menu);
+    else if (d.tv !== undefined) { outside = !outside; b.classList.toggle('on', outside); menu(''); makeChart(); }
+    else if (d.frame) { frame = d.frame; base = []; candles = []; over.querySelector('[data-menu="frames"]').textContent = frame + ' ▾'; menu(''); makeChart(); socket(); history(); }
+    else if (d.ind) { picked.has(d.ind) ? picked.delete(d.ind) : picked.add(d.ind); store_('airdrop-ind', [...picked]); menu(''); study(); }
+    else if (d.tool) { tool = d.tool; first = null; menu(''); note(HINT[tool]); }
+    else if (d.undo !== undefined) { shapes.pop(); store_(key_(), shapes); menu(''); drawings(); }
+    else if (d.wipe !== undefined) { shapes = []; store_(key_(), shapes); menu(''); drawings(); }
+    else if (d.step) { const v = vol || 0, step = (d.step > 0 ? v >= 1 : v > 1) ? 0.1 : 0.01; vol = Math.max(0.01, Math.round((v + d.step * step) * 100) / 100); document.querySelectorAll('.mk-vol').forEach((n) => (n.value = lots(vol))); }
     else if (d.side) order(+d.side);
     else if (d.close) { if (!closePos(+d.close)) X.toast('Live price is not available yet.'); account(); paint(); }
     else if (d.closeAll !== undefined) { for (const p of [...acc.open]) closePos(p.id); account(); paint(); }
     else if (d.cancel) { acc.pending = acc.pending.filter((o) => o.id !== +d.cancel); keep(); account(); paint(); }
     else { acc = { ...fresh(), balance: 10000, claimed: true, done: acc.done }; keep(); account(); paint(); X.toast('$10,000 demo dollars added.'); }
-  });
+  }
+  view.addEventListener('click', tap);
+  document.addEventListener('input', (e) => { if (e.target.classList.contains('mk-vol')) vol = +e.target.value || 0; });
   let mounted = null;
   new MutationObserver(() => {
     const root = view.querySelector('[data-mk]');
     if (root === mounted) return;
     mounted = root; if (!root) return stop();
     const again = running;
-    if (root.id === 'mk') { candles = []; account(); detail(); } else unchart();
-    if (again) { socket(); history(); } else start();
+    shut();
+    if (root.id === 'mk') { account(); detail(); }
+    if (again) socket(); else start();
     if (root.classList.contains('mk-home')) for (const [s] of CRYPTO.slice(0, 3)) get(`${REST}/klines?symbol=${s}USDT&interval=15m&limit=96`).then((k) => { sparks[s] = k.map((c) => +c[4]); paint(); }).catch(() => {});
     paint();
   }).observe(view, { childList: true });

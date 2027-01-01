@@ -57,7 +57,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
   await q.goto('http://localhost:8790/#slot'); await q.waitForSelector('#view h1');
   check(!/Simulate|Preview test control/.test(await q.innerText('#view')), 'no test controls in the public preview');
   for (const r of ['community', 'account', 'notifications']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/server/i.test(await q.innerText('#view')), r + ' says it needs the live server'); }
-  await q.goto('http://localhost:8790/#discover'); await q.waitForTimeout(400); check(await q.locator('.reel video').count() === 4, 'video feed shows the four clips');
+  await q.goto('http://localhost:8790/#discover'); await q.waitForTimeout(400); await q.waitForTimeout(600); check(await q.locator('.reel').count() === 100 && await q.locator('.reel video').count() === 4, 'video feed has 96 cartoons and the four clips');
   for (const r of ['studio', 'market', 'coin']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/Coming soon/.test(await q.innerText('#view')), r + ' says coming soon'); }
   await q.goto('http://localhost:8790/#challenge?game=number'); await q.waitForTimeout(300); await q.click('#view [data-act="chStart"]'); await q.waitForSelector('#stage .tile.num'); check(true, 'challenge runs on the device');
   statics.close(); await b.close(); console.log(bad ? bad + ' checks failed' : 'all browser checks passed');
