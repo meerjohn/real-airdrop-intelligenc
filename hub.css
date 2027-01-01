@@ -62,3 +62,5 @@ html.rtl :is(p,h1,h2,h3,li,small,b,span,label,a,button,em,summary){unicode-bidi:
 /* No hard edges: short pages keep one background, and the guide fades into it. */
 html{min-height:100%}body{min-height:100vh}
 .bot .body img{-webkit-mask-image:radial-gradient(ellipse 52% 54% at 50% 46%,#000 76%,transparent 97%);mask-image:radial-gradient(ellipse 52% 54% at 50% 46%,#000 76%,transparent 97%)}
+/* The older server feed styles .reel as a scroller of its own, which swallowed every swipe here. */
+.feed .reel{flex:none;overflow:clip;overscroll-behavior:auto;scroll-snap-type:none}
