@@ -1,6 +1,6 @@
 // App feel around the existing screens: launch screen, first-run intro, transitions, Android back button, app download.
 (() => {
-  const APK = 'https://github.com/meerjohn/real-airdrop-intelligenc/releases/download/android-test/RealAirdropIntelligence-test.apk';
+  const APK = window.APK_URL || '';
   // inside the Android app the page is served from https://localhost with no port
   const native = !!window.Capacitor?.isNativePlatform?.() || (location.hostname === 'localhost' && !location.port && /android/i.test(navigator.userAgent));
   if (native) document.documentElement.classList.add('native');
@@ -24,7 +24,7 @@
   function banner() {
     if (document.body.dataset.route !== 'home' || standalone || view.querySelector('.getapp') || !view.querySelector('.hero2')) return;
     const android = /android/i.test(navigator.userAgent);
-    view.querySelector('.hero2').insertAdjacentHTML('beforebegin', `<div class="getapp"><img src="img/icon-192.png" alt=""><div><b>Get the app</b><small>${android ? 'Android test version' : 'Add it to your home screen'}</small></div>${android ? `<a class="btn pri" href="${APK}">Download</a>` : '<a class="btn pri" href="#install">Install</a>'}</div>`);
+    view.querySelector('.hero2').insertAdjacentHTML('beforebegin', `<div class="getapp"><img src="img/icon-192.png" alt=""><div><b>Get the app</b><small>${android && APK ? 'Android test version' : 'Add it to your home screen'}</small></div>${android && APK ? `<a class="btn pri" href="${APK}">Download</a>` : '<a class="btn pri" href="#install">Install</a>'}</div>`);
   }
   // the installed app never asks to be installed
   const tidy = () => { if (!standalone) return; document.querySelectorAll('a[href="#install"]').forEach((a) => (a.closest('#view .row, #view .kv, #view li') || a).remove()); };

@@ -256,7 +256,7 @@
     else if (like) { const id = like.dataset.like, added = flip('airdrop-likes', id); like.classList.toggle('on', added); const key = 'Liked video: ' + id; if (added && !id.startsWith('my-') && !X.S.ledger.some((l) => l.reason === key) && total('Liked video') < LIKE_CAP) { store.book(2, key); X.toast('+2 points'); } }
     else if (follow) { const name = follow.dataset.follow, added = flip('airdrop-follows', name); view.querySelectorAll('[data-follow]').forEach((b) => { if (b.dataset.follow === name) b.textContent = added ? 'Following' : 'Follow'; }); }
     else if (del) { if (!confirm('Delete this video from your phone?')) return; stop(); await run('readwrite', (o) => o.delete(del.dataset.del)); await load(); fill(); }
-    else if (t('[data-share]')) { const url = 'https://meerjohn.github.io/real-airdrop-intelligenc/#discover'; if (navigator.share) navigator.share({ title: 'Real Airdrop Intelligence', url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => X.toast('Link copied.')); }
+    else if (t('[data-share]')) { const url = (window.SITE_URL || location.origin + location.pathname) + '#discover'; if (navigator.share) navigator.share({ title: 'Real Airdrop Intelligence', url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => X.toast('Link copied.')); }
     else if (t('[data-sound]') || t('.reel')) {
       sound = !sound; view.querySelectorAll('[data-sound] span').forEach((s) => (s.textContent = sound ? '🔊' : '🔇'));
       if (!on) return; if (on.media) { on.media.muted = !sound || Boolean(on.item.voice); on.media.play().catch(() => {}); } if (on.voice) { on.voice.muted = !sound; on.voice.play().catch(() => {}); } else if (on.cv) music(on.item.s * 8 + on.item.v);
