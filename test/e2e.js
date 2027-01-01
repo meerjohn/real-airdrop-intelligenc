@@ -60,7 +60,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
   await q.goto('http://localhost:8790/#discover'); await q.waitForTimeout(400); await q.waitForTimeout(600); check(await q.locator('.reel').count() === 100 && await q.locator('.reel video').count() === 4, 'video feed has 96 cartoons and the four clips');
   // a finger must be able to move the feed
   const t = await b.newContext({ hasTouch: true, isMobile: true, viewport: { width: 400, height: 850 }, serviceWorkers: 'block' }), tp = await t.newPage(); await tp.route(/^https:/, (r) => r.abort());
-  await tp.goto('http://localhost:8790/#discover'); await tp.waitForSelector('.reel canvas'); const touch = await t.newCDPSession(tp);
+  await tp.goto('http://localhost:8790/#discover'); await tp.waitForSelector('.reel canvas'); await tp.waitForSelector('#splash.done, body:not(:has(#splash))', { state: 'attached' }); await tp.waitForTimeout(1500); const touch = await t.newCDPSession(tp);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 170, y: 600 }] });
   for (let y = 575; y >= 250; y -= 25) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y }] }); await tp.waitForTimeout(16); }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await tp.waitForTimeout(1200);

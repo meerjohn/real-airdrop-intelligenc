@@ -84,13 +84,13 @@
     const filter = ['', 'following', 'mine'][X.tab.discover || 0];
     window.leaving?.();
     queueMicrotask(async () => {
-      const box = $('#reel'); if (!box) return;
+      const box = $('#sreel'); if (!box) return;
       let next = null, loading = false, done = false, watch;
       const load = async () => {
         if (loading || done || !box.isConnected) return; loading = true;
         await run(async () => {
           const r = await api(`/api/videos?filter=${filter}${next ? '&before=' + next : ''}`);
-          if (!next) box.innerHTML = r.items.length ? '' : `<div class="reel-empty"><p>${filter === 'following' ? 'Follow creators to see their videos here.' : filter === 'mine' ? 'You have not uploaded a video yet.' : 'No videos yet. Be the first to upload one.'}</p></div>`;
+          if (!next) box.innerHTML = r.items.length ? '' : `<div class="sreel-empty"><p>${filter === 'following' ? 'Follow creators to see their videos here.' : filter === 'mine' ? 'You have not uploaded a video yet.' : 'No videos yet. Be the first to upload one.'}</p></div>`;
           const tpl = document.createElement('template'); tpl.innerHTML = r.items.map(slide).join('');
           [...tpl.content.children].forEach((n) => { box.appendChild(n); watch(n); });
           next = r.next; done = !r.next;
@@ -99,8 +99,8 @@
       };
       watch = player(box, load); await load();
     });
-    return `<div class="discover"><div class="reel-top">${tabs('discover', ['For you', 'Following', 'Mine'])}<label class="btn pri sm">＋ Upload<input type="file" id="vfile" accept="video/mp4,video/webm" hidden></label></div>
-      <div class="reel" id="reel"><div class="reel-empty"><p>Loading…</p></div></div></div>`;
+    return `<div class="discover"><div class="sreel-top">${tabs('discover', ['For you', 'Following', 'Mine'])}<label class="btn pri sm">＋ Upload<input type="file" id="vfile" accept="video/mp4,video/webm" hidden></label></div>
+      <div class="sreel" id="sreel"><div class="sreel-empty"><p>Loading…</p></div></div></div>`;
   };
   A.shareVideo = async (id) => {
     const url = location.origin + location.pathname + '#discover';
