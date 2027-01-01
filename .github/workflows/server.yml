@@ -39,7 +39,7 @@ jobs:
             curl -sS -H "Authorization: Bearer $KEY" "$BASE" > fn.json
             url=$(jq -r '.. | .invocation_url? // empty' fn.json | head -1)
             [ -n "$url" ] && health=$(curl -sS -m 30 "${url%/}/api/health" || true) || health=
-            if echo "$health" | grep -q '"ok":true'; then echo "::notice title=SERVER LIVE::${url}"; exit 0; fi
+            if echo "$health" | grep -q '"ok":true'; then echo "::notice title=SERVER LIVE::${url}"; node functions/smoke.js "$url"; exit 0; fi
           done
           echo "::error::The server did not answer. Last reply: $(echo "$health" | head -c 300) Status: $(jq -c '.. | .status? // empty' fn.json | head -5 | tr '\n' ' ')"
           exit 1
