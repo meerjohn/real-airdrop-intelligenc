@@ -24,10 +24,6 @@ html.rtl :is(p,h1,h2,h3,li,small,b,span,label,a,button,em,summary){unicode-bidi:
 /* The guide is alive: breathing, looking around and blinking. */
 .bot .body{animation:breathe 7s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes breathe{0%,100%{transform:translateY(0) rotate(0) scale(1)}25%{transform:translateY(-6px) rotate(-1.1deg) scale(1.012)}50%{transform:translateY(-2px) rotate(0) scale(1.022)}75%{transform:translateY(-7px) rotate(1.1deg) scale(1.01)}}
-.pupil{width:4.6%;aspect-ratio:1;margin:-2.3% 0 0 -2.3%;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff 0 9%,#04103a 12% 34%,#2fd8ff 44% 62%,rgba(47,216,255,0) 72%);animation:look 9s ease-in-out infinite}
-@keyframes look{0%,18%{transform:translateX(0)}24%,38%{transform:translateX(-42%)}46%,60%{transform:translateX(0)}68%,80%{transform:translateX(42%)}88%,100%{transform:translateX(0)}}
-.lid{width:15.5%;height:4.8%;margin:-2.6% 0 0 -7.75%;border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#4a44a8,#27207c 60%,#1b1766);border-bottom:2px solid rgba(190,170,255,.75);transform:scaleY(0);transform-origin:50% 0;animation:blink 4.6s infinite}
-@keyframes blink{0%,91%,97%,100%{transform:scaleY(0);opacity:0}93%,95%{transform:scaleY(1);opacity:1}}
 @media(max-width:860px){.botwrap{padding-bottom:34px}}
 /* Hero title */
 .kicker{display:flex;align-items:center;justify-content:center;gap:10px;font:700 11px 'Sora',sans-serif;letter-spacing:.42em;color:#ffd66b;margin-bottom:8px}.kicker span{width:46px;height:1px;background:linear-gradient(90deg,transparent,#ffd66b)}.kicker span:last-child{transform:scaleX(-1)}
@@ -44,7 +40,7 @@ html.rtl :is(p,h1,h2,h3,li,small,b,span,label,a,button,em,summary){unicode-bidi:
 .top .brand img{width:46px;height:46px}
 }
 @media(max-width:380px){.top .brand .word b{font-size:11.5px}.top .brand .word>span{font-size:8px}.top .brand img{width:40px;height:40px}}
-@media(prefers-reduced-motion:reduce){.bot .body,.pupil,.lid,.htext h1.title b,.htext h1.title i{animation:none}}
+@media(prefers-reduced-motion:reduce){.bot .body,.htext h1.title b,.htext h1.title i{animation:none}}
 .langpick>div{max-height:100%;align-content:start}.langpick{place-items:start center}.langpick input{grid-column:1/-1;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#0b1140;color:#fff;font-size:15px}.langpick small{grid-column:1/-1;color:var(--mut);font-size:11px;padding:6px 0 20px}.langpick [hidden]{display:none}
 #trnote{position:fixed;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top));z-index:95;padding:11px 14px;border-radius:14px;background:#1a2270;border:1px solid #ffd66b;color:#fff;font-size:13px;text-align:center}
 
@@ -58,3 +54,11 @@ html.rtl :is(p,h1,h2,h3,li,small,b,span,label,a,button,em,summary){unicode-bidi:
 .maker{position:fixed;inset:0;z-index:80;overflow:auto;background:#05072a;padding:calc(12px + env(safe-area-inset-top)) 16px 40px;display:grid;grid-auto-rows:max-content;gap:10px;align-content:start}.maker header{display:flex;justify-content:space-between;align-items:center}.maker header button{border:0;background:none;color:#fff;font-size:20px;cursor:pointer}.maker .stage{position:relative;justify-self:center;width:min(220px,60vw);aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#000}.maker .reel-text{font-size:15px}.maker [hidden]{display:none!important}.maker label{display:grid;gap:4px;font-size:13px}.maker label.btn{justify-content:center;text-align:center}.maker audio{width:100%}.maker .trim{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Drawing canvases must not swallow the finger that is scrolling the page. */
 .reel canvas,.maker canvas,.mk-mini canvas{touch-action:pan-y}canvas.herofx{touch-action:auto;pointer-events:none}.reel canvas{border-radius:0}
+/* Header: plain icons and logo, no circles or boxes around them. */
+.top .btn#menu,.top .top-acts a{background:none!important;border:0!important;box-shadow:none!important}
+.top svg{width:27px!important;height:27px!important}
+.top .brand{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+.brand .mark::before{display:none}
+/* No hard edges: short pages keep one background, and the guide fades into it. */
+html{min-height:100%}body{min-height:100vh}
+.bot .body img{-webkit-mask-image:radial-gradient(ellipse 52% 54% at 50% 46%,#000 76%,transparent 97%);mask-image:radial-gradient(ellipse 52% 54% at 50% 46%,#000 76%,transparent 97%)}

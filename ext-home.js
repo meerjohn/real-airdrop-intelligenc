@@ -12,7 +12,7 @@
       <div class="row" style="margin-top:14px"><a class="btn pri cta" href="#verify" style="min-height:48px;padding:0 26px;letter-spacing:.08em">VERIFY YOURSELF</a></div>
       <div class="week"><span class="live"></span><span>Weekly Airdrop closes in </span><b data-clock>${X.weekLeft()}</b></div></div>
     <div class="botwrap"><div class="bot"><span class="halo"></span><span class="halo h2b"></span><div class="body"><img src="img/robot.webp" alt="Our AI guide with glowing eyes">
-      <span class="abs glow" style="left:34.6%;top:23.2%"></span><span class="abs glow" style="left:62.3%;top:23.3%"></span><span class="abs iris" style="left:34.6%;top:23.2%"><i></i></span><span class="abs iris" style="left:62.3%;top:23.3%"><i></i></span><span class="abs scan"></span>${[[34.4, 23.6], [62.6, 23.6]].map(([l, t]) => `<span class="abs pupil" style="left:${l}%;top:${t}%"></span><span class="abs lid" style="left:${l}%;top:${t}%"></span>`).join('')}</div>
+      <span class="abs glow" style="left:34.6%;top:23.2%"></span><span class="abs glow" style="left:62.3%;top:23.3%"></span><span class="abs iris" style="left:34.6%;top:23.2%"><i></i></span><span class="abs iris" style="left:62.3%;top:23.3%"><i></i></span><span class="abs scan"></span></div>
       <div class="orbit"><img src="img/gram.png" alt="GRAM" class="c1"><img src="img/not.png" alt="NOT" class="c2"><img src="img/dogs.png" alt="DOGS" class="c3"><img src="img/coin-next.svg" alt="Coming soon" class="c4"></div></div></div></section>`;
   VIEWS.home = () => {
     const S = X.S, open = S.visible.length, joined = S.visible.reduce((a, s) => a + s.filled, 0);
