@@ -1,0 +1,26 @@
+/* Side menu: grouped pages with coloured icon tiles. */
+.side nav{display:block;margin-top:12px}
+.side nav section{margin-top:12px;padding:10px 8px 8px;border:1px solid color-mix(in srgb,var(--g) 24%,transparent);border-radius:16px;background:linear-gradient(160deg,color-mix(in srgb,var(--g) 11%,transparent),rgba(8,12,44,.35))}
+.side nav h3{margin:0 4px 8px;font:700 10.5px 'Sora',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--g)}
+.side nav section>div{display:grid;gap:2px}
+.side nav a{gap:10px;padding:6px 6px;border-radius:12px}
+.side nav a i{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;color:var(--g);background:color-mix(in srgb,var(--g) 16%,#0a1040);border:1px solid color-mix(in srgb,var(--g) 38%,transparent)}
+.side nav a svg{width:17px;height:17px}
+.side nav a.cur i{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.4)}
+@media (max-width:860px){
+  .side{background:linear-gradient(170deg,#0a1240,#050822 60%,#140a34)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;width:min(340px,90vw);padding:16px 12px calc(28px + env(safe-area-inset-bottom));border-radius:0 24px 24px 0;box-shadow:16px 0 50px rgba(0,0,0,.55)}
+  .side nav section>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .side nav a{flex-direction:column;justify-content:flex-start;gap:6px;text-align:center;font-size:10.5px;line-height:1.25;padding:9px 3px;background:rgba(255,255,255,.035)}
+  .side nav a i{width:40px;height:40px;border-radius:13px;box-shadow:0 5px 14px color-mix(in srgb,var(--g) 22%,transparent)}
+  .side nav a svg{width:20px;height:20px}
+  .side nav a:active{transform:scale(.95)}
+  /* Top bar: menu on the left, alerts and logo on the right. */
+  .top{padding-left:12px;padding-right:12px;background:linear-gradient(120deg,rgba(14,26,92,.96),rgba(5,8,34,.96) 55%,rgba(38,18,96,.96));border-bottom:0;border-radius:0 0 22px 22px;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+  .top::after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#38e1ff,#8a5cff,#ff7ac8,transparent);background-size:200% 100%;animation:navline 6s linear infinite}
+  .top .btn#menu{width:44px;min-width:44px;height:44px;border-radius:15px;border:1px solid rgba(120,170,255,.5);background:linear-gradient(135deg,#2346d8,#6a3df0);box-shadow:0 6px 18px rgba(90,80,255,.45);color:#fff}
+  .top .top-acts{margin-left:auto;margin-right:10px;order:1}
+  .top .top-acts a{width:44px;height:44px;border-radius:15px;background:rgba(255,255,255,.07);border-color:rgba(120,170,255,.35)}
+  .top .brand{order:2}
+}
+@keyframes navline{to{background-position:200% 0}}
+@media (prefers-reduced-motion:reduce){.top::after{animation:none}}
