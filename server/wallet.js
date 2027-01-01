@@ -23,7 +23,8 @@ function create({ db, env, secret, getPublicKey }) {
     const [exp, nonce, sig] = String(body.payload || '').split('.');
     if (!sig || sig !== mac(exp + '.' + nonce + user.id) || Number(exp) < Date.now()) fail('EXPIRED', 'The wallet request expired. Try again.', 401);
     if (!(await db.run('INSERT INTO used_nonces(nonce,expiresAt) VALUES(?,?) ON CONFLICT DO NOTHING', nonce, Number(exp)))) fail('EXPIRED', 'That wallet request was already used.', 401);
-    const network = env.TON_NETWORK === 'mainnet' ? '-239' : '-3';
+    // Which wallets may be linked can be set apart from the payment network: linking is a free signature.
+    const network = (env.WALLET_NETWORK || env.TON_NETWORK) === 'mainnet' ? '-239' : '-3';
     if (body.network && String(body.network) !== network) fail('NETWORK', network === '-3' ? 'Switch your wallet to testnet.' : 'Switch your wallet to mainnet.', 400);
     const address = TON.rawAddress(body.address);
     if (!address) fail('BAD_ADDRESS', 'That wallet address is not valid.', 400);

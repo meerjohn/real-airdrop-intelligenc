@@ -30,7 +30,7 @@ jobs:
           # The same session secret on every deploy, derived from the deploy key, never stored.
           secret=$(printf session | openssl dgst -sha256 -hmac "$KEY" -r | cut -d' ' -f1); echo "::add-mask::$secret"
           environment=$(jq -nc --arg s "$secret" --arg b "$BREVO_API_KEY" --arg m "$MAIL_FROM" '{SESSION_SECRET:$s} + (if $b != "" and $m != "" then {BREVO_API_KEY:$b, MAIL_FROM:$m} else {} end)')
-          config=$(jq -nc --arg t "$TREASURY_ADDRESS" '{TON_NETWORK:"testnet", PAYMENTS_ENABLED:(if $t == "" then "false" else "true" end), ALLOW_UNCONFIRMED:"true", TEST_SKIP_VERIFY:"true", APP_ORIGINS:"https://localhost,https://meerjohn.github.io", SITE_URL:"https://meerjohn.github.io/real-airdrop-intelligenc"} + (if $t == "" then {} else {TREASURY_ADDRESS:$t} end)')
+          config=$(jq -nc --arg t "$TREASURY_ADDRESS" '{TON_NETWORK:"testnet", PAYMENTS_ENABLED:(if $t == "" then "false" else "true" end), ALLOW_UNCONFIRMED:"true", TEST_SKIP_VERIFY:"true", WALLET_NETWORK:"mainnet", APP_ORIGINS:"https://localhost,https://meerjohn.github.io", SITE_URL:"https://meerjohn.github.io/real-airdrop-intelligenc"} + (if $t == "" then {} else {TREASURY_ADDRESS:$t} end)')
           args=(-F "zip=@dist/function.zip" --form-string "config=$config" --form-string "environment=$environment")
           code=$(curl -sS -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $KEY" "${args[@]}" "$BASE/deployments")
           if [ "$code" -ge 300 ]; then echo "::error::Deploy refused ($code): $(head -c 400 out.json)"; exit 1; fi
