@@ -62,7 +62,7 @@ fs.mkdirSync(shots, { recursive: true });
     assert.deepEqual([...phone.errors, ...desk.errors], []);
   });
   await step('task points use the new small amounts', async () => {
-    await phone.to('tasks'); await phone.act('submit', 'checkin'); await phone.waitForTimeout(800); assert.match(await phone.text(), /\b2\s+points/i);
+    await phone.to('tasks'); await phone.act('submit', 'checkin'); await phone.waitForTimeout(800); assert.match(await phone.text(), /\b502\s+points/i);
     await phone.act('tab', 'tasks:1'); await phone.waitForTimeout(300); await phone.act('proof', 'x'); await phone.waitForTimeout(300); await phone.fill('#proof', '@maker'); await phone.act('submit', 'x'); await phone.waitForTimeout(900); assert.match(await phone.text() + await phone.innerText('#toast'), /In review/i);
   });
   await step('challenge games: number puzzle played and scored on the server', async () => {

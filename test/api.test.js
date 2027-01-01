@@ -257,7 +257,7 @@ test('admin: review a task, adjust points, change rewards, verify a member', asy
     const [review] = (await s.admin('GET /api/admin/reviews')).body;
     await s.admin('POST /api/admin/reviews', { id: review.id, approve: true });
     await s.admin('POST /api/admin/points', { userId: u.id, points: 4, reason: 'Manual correction' });
-    assert.equal((await s.admin('GET /api/admin/users')).body[0].points, 7);
+    assert.equal((await s.admin('GET /api/admin/users')).body[0].points, 507); // 500 welcome points + 3 task + 4 manual
     assert.equal((await s.admin('POST /api/admin/settings', { key: 'challenges', value: { easy: 99, medium: 5, hard: 10, expert: 15, cap: 30 } })).status, 400);
     assert.equal((await s.admin('POST /api/admin/settings', { key: 'links', value: { x: 'javascript:alert(1)' } })).status, 400);
     await s.admin('POST /api/admin/users', { id: u.id, action: 'verify' });

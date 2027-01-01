@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { fail } = require('./db');
+const { award } = require('./points');
 const scrypt = promisify(crypto.scrypt);
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const token = () => crypto.randomBytes(32).toString('base64url');
@@ -73,6 +74,7 @@ function create({ db, env, mail, secret }) {
     }
     const u = { id: crypto.randomUUID(), email }, now = Date.now();
     await db.run('INSERT INTO users(id,email,passHash,createdAt,seenAt,uid,code,signupIp) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', u.id, email, hash, now, now, 'U-' + random(8), 'R-' + random(8), ip);
+    await award(db, u.id, 'welcome', 500, 'Welcome points');
     if (!openSignup()) await sendVerify(u);
     return { ...answer, userId: u.id };
   }
