@@ -1,0 +1,41 @@
+# Puts the server on Neon Functions (free plan). Needs one repository secret: NEON_API_KEY.
+# Test network only: payments stay off.
+name: server
+on:
+  push: { branches: [dev/campaign-platform], paths: ['server/**', 'core/**', 'functions/**', 'package-lock.json', '.github/workflows/server.yml'] }
+  workflow_dispatch: {}
+permissions: { contents: read }
+concurrency: { group: server, cancel-in-progress: false }
+env:
+  BASE: https://console.neon.tech/api/v2/projects/snowy-glade-52048666/branches/br-jolly-wave-bhxf7ik2/functions/api
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev
+      - run: sh functions/build.sh
+      - name: Deploy
+        env: { KEY: '${{ secrets.NEON_API_KEY }}' }
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::NEON_API_KEY is not set yet, so nothing was deployed."; exit 0; fi
+          current=$(curl -sS -H "Authorization: Bearer $KEY" "$BASE")
+          args=(-F "zip=@dist/function.zip" -F 'config={"TON_NETWORK":"testnet","PAYMENTS_ENABLED":"false"}')
+          # A session secret is made once, on the first deploy, and kept after that.
+          if ! echo "$current" | grep -q SESSION_SECRET; then
+            secret=$(openssl rand -hex 32); echo "::add-mask::$secret"
+            args+=(-F "environment={\"SESSION_SECRET\":\"$secret\"}")
+          fi
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $KEY" "${args[@]}" "$BASE/deployments")
+          if [ "$code" -ge 300 ]; then echo "::error::Deploy refused ($code): $(head -c 400 out.json)"; exit 1; fi
+          for i in $(seq 1 60); do
+            sleep 10
+            curl -sS -H "Authorization: Bearer $KEY" "$BASE" > fn.json
+            url=$(jq -r '.. | .invocation_url? // empty' fn.json | head -1)
+            [ -n "$url" ] && health=$(curl -sS -m 30 "${url%/}/api/health" || true) || health=
+            if echo "$health" | grep -q '"ok":true'; then echo "::notice title=SERVER LIVE::${url}"; exit 0; fi
+          done
+          echo "::error::The server did not answer. Last reply: $(echo "$health" | head -c 300) Status: $(jq -c '.. | .status? // empty' fn.json | head -5 | tr '\n' ' ')"
+          exit 1
