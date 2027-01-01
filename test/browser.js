@@ -28,6 +28,7 @@ fs.mkdirSync(shots, { recursive: true });
   const open = async (viewport, touch) => {
     const context = await b.newContext({ viewport, hasTouch: touch, isMobile: touch });
     const p = await context.newPage(); p.errors = [];
+    await p.addInitScript(() => { window.SOON = []; });
     p.on('pageerror', (e) => p.errors.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Uncaught/.test(m.text())) p.errors.push(m.text()); });
     p.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'A test caption' : undefined));

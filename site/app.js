@@ -74,12 +74,14 @@ const X = { VIEWS, A: null, card, head, kv, act, esc, num, when, tabs, E, R, I, 
 function render() {
   const nav = NAV.filter(([r]) => !S.hidden.includes(r));
   // The menu is grouped, with one coloured tile per page. A page missing from every group still shows under "More".
-  const groups = [['My account', '#38e1ff', ['home', 'profile', 'wallet', 'account', 'install']], ['Earn', '#ffc857', ['tasks', 'missions', 'points', 'convert', 'airdrops', 'slots', 'campaigns']],
+  const groups = [['My account', '#38e1ff', ['home', 'profile', 'wallet', 'account', 'install']], ['Earn', '#ffc857', ['tasks', 'airdrops']],
     ['Play & trade', '#43f5a8', ['games', 'markets']], ['Videos & creators', '#ff7ac8', ['discover', 'community', 'studio', 'market']], ['Information', '#a98bff', ['about', 'roadmap', 'faq', 'support', 'coin']]];
   const names = new Map(nav); if (store.mode === 'server') names.set('account', 'Account');
-  const grouped = new Set(groups.flatMap((g) => g[2])), rest = nav.map(([r]) => r).filter((r) => !grouped.has(r));
+  const parts = { missions: 'tasks', points: 'tasks', convert: 'tasks', slots: 'airdrops', campaigns: 'airdrops' };
+  names.set('tasks', 'Earn'); names.set('airdrops', 'AirDrop');
+  const grouped = new Set([...groups.flatMap((g) => g[2]), ...Object.keys(parts)]), rest = nav.map(([r]) => r).filter((r) => !grouped.has(r));
   if (rest.length) groups.push(['More', '#9fb0e8', rest]);
-  const tile = (r) => `<a href="#${r}" class="${r === route ? 'cur' : ''}"><i>${P(I[r] || I.profile)}</i><span>${names.get(r)}</span></a>`;
+  const tile = (r) => `<a href="#${r}" class="${r === (parts[route] || route) ? 'cur' : ''}${window.SOON?.includes(r) ? ' soon' : ''}"><i>${P(I[r] || I.profile)}</i><span>${names.get(r)}</span></a>`;
   $('#side').innerHTML = `<a class="brand" href="#home"><span class="mark"><img src="img/emblem.png" alt=""></span><span class="word"><b style="color:#fff">REAL AIRDROP</b><span>INTELLIGENCE</span></span></a><nav aria-label="Main">${groups.map(([title, color, list]) => [title, color, list.filter((r) => names.has(r))]).filter((g) => g[2].length).map(([title, color, list]) => `<section style="--g:${color}"><h3>${title}</h3><div>${list.map(tile).join('')}</div></section>`).join('')}</nav>`;
   $('#bottom').innerHTML = [['home', 'Home'], ['tasks', 'Tasks'], ['games', 'Games'], ['airdrops', 'AirDrop'], ['markets', 'Trade'], ['wallet', 'Wallet'], ['profile', 'Profile']].filter(([r]) => !S.hidden.includes(r)).map(([r, n]) => `<a href="#${r}" class="${r === route ? 'cur' : ''}">${P(I[r])}${n}</a>`).join('');
   $('#view').innerHTML = (store.mode === 'preview' ? '<p class="small gold prev-note" style="margin:0 0 10px">Private preview · test data stays on this device</p>' : '') + VIEWS[route]();

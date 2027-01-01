@@ -10,7 +10,7 @@ const publicKeyReader = (env) => async (address) => {
   const r = await (await fetch((env.TON_NETWORK === 'mainnet' ? 'https://toncenter.com' : 'https://testnet.toncenter.com') + '/api/v2/runGetMethod', { method: 'POST', headers: { 'content-type': 'application/json', ...(env.TONCENTER_KEY ? { 'x-api-key': env.TONCENTER_KEY } : {}) }, body: JSON.stringify({ address, method: 'get_public_key', stack: [] }) })).json();
   return Buffer.from(BigInt(r.result.stack[0][1]).toString(16).padStart(64, '0'), 'hex');
 };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
 async function createApp(opts = {}) {
   const env = opts.env || process.env;

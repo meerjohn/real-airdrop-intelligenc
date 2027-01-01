@@ -1,12 +1,13 @@
 // Browser test of the app, desktop and phone, in preview mode and against the real server.
 const { chromium } = require('playwright'), http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const site = path.join(__dirname, '../site'), shots = process.env.SHOTS || '/tmp';
-const statics = http.createServer((q, r) => { const f = path.join(site, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }[path.extname(f)] }); r.end(fs.readFileSync(f)); });
+const statics = http.createServer((q, r) => { const f = path.join(site, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' }[path.extname(f)] }); r.end(fs.readFileSync(f)); });
 let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } };
 (async () => {
   await new Promise((r) => statics.listen(8790, r)); const b = await chromium.launch();
   for (const [name, vp] of [['desktop', { width: 1366, height: 860 }], ['mobile', { width: 390, height: 844 }]]) {
     const p = await b.newPage({ viewport: vp, hasTouch: name === 'mobile' }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.addInitScript(() => { window.SOON = []; }); // exercise the unfinished studio and market too
     const url = 'http://localhost:8790/?test=1'; await p.route(/fonts.googleapis|coingecko/, (r) => r.abort()); p.on('console', (m) => m.type() === 'error' && console.log('console', m.text())); await p.goto(url); await p.waitForTimeout(1500); console.log('boot', errs, (await p.innerText('#view')).slice(0, 80)); await p.waitForSelector('#view h1');
     const act = (a, arg) => p.locator(`#view [data-act="${a}"]` + (arg === undefined ? '' : `[data-arg="${arg}"]`)).first().click();
     const to = async (r) => { await p.goto(url + '#' + r); await p.waitForTimeout(250); };
@@ -55,7 +56,9 @@ let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('FAIL',
   const q = await b.newPage(); await q.route(/fonts.googleapis|coingecko/, (r) => r.abort());
   await q.goto('http://localhost:8790/#slot'); await q.waitForSelector('#view h1');
   check(!/Simulate|Preview test control/.test(await q.innerText('#view')), 'no test controls in the public preview');
-  for (const r of ['discover', 'community', 'account', 'market', 'studio', 'notifications']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/server/i.test(await q.innerText('#view')), r + ' says it needs the live server'); }
+  for (const r of ['community', 'account', 'notifications']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/server/i.test(await q.innerText('#view')), r + ' says it needs the live server'); }
+  await q.goto('http://localhost:8790/#discover'); await q.waitForTimeout(400); check(await q.locator('.reel video').count() === 4, 'video feed shows the four clips');
+  for (const r of ['studio', 'market', 'coin']) { await q.goto('http://localhost:8790/#' + r); await q.waitForTimeout(250); check(/Coming soon/.test(await q.innerText('#view')), r + ' says coming soon'); }
   await q.goto('http://localhost:8790/#challenge?game=number'); await q.waitForTimeout(300); await q.click('#view [data-act="chStart"]'); await q.waitForSelector('#stage .tile.num'); check(true, 'challenge runs on the device');
   statics.close(); await b.close(); console.log(bad ? bad + ' checks failed' : 'all browser checks passed');
 })();

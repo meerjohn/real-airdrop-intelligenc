@@ -48,7 +48,7 @@
       <section class="today">${ring(daily.length ? (done / daily.length) * 100 : 0, `<b>${done}/${daily.length}</b><span>today</span>`, `${done} of ${daily.length} daily tasks done`)}<div><span class="eb">DAILY PROGRESS</span><h2>${done === daily.length && done ? 'All done for today.' : 'Keep your streak moving.'}</h2><p>Points are counted only after a task is verified.</p></div></section>
       ${tabs('tasks', ['Daily', 'Social', 'Special campaigns'])}
       ${sh(intro[1], intro[0])}<div class="stack">${list.map(quest).join('')}</div>
-      <p class="small mut">Points are not money. They have no cash value and no conversion is offered.</p></div>`;
+      <p class="small mut">Points are not money. They have no cash value. You can convert them to in-app coins.</p></div>`;
   };
 
   // ---------- Wallet ----------
