@@ -50,8 +50,8 @@
     for (const n of P) { g.fillStyle = `rgba(150,200,255,${.35 + .4 * n.z})`; g.fillRect(n.x - 1.5, n.y - 1.5, 3 * n.z, 3 * n.z); }
     for (const b of bits) { if (!calm) b.y = (b.y - b.v * (light() ? 1.8 : 1) + H) % H; g.fillStyle = 'rgba(123,92,255,.55)'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
     for (const d of drops) {
-      if (!calm) { d.y -= d.v * (light() ? 1.8 : 1); if (d.y < -70) { d.y = H + 40; d.x = R(0, W); } }
-      window.airdrop(g, d.x + Math.sin(t / 1400 + d.p) * 14, d.y, d.s, d.k, .7);
+      if (!calm) { d.y -= d.v * (light() ? 1.8 : 1); if (d.y < -70) d.y = H + 40; }
+      window.airdrop(g, d.x + Math.sin(t / 1400 + d.p) * 14, d.y, d.s, d.k, .5);
     }
   }
   // Phone browsers fire resize whenever the address bar slides, so only a width change rebuilds the scene.
