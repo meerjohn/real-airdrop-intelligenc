@@ -1,5 +1,5 @@
 // Pages that belong together behave as one, unfinished areas say so, the home hero is livelier,
-// there is a daily streak, and the video feed shows the app's own clips.
+// there is a daily streak.
 (window.EXT = window.EXT || []).push((X) => {
   const { VIEWS, A, store } = X, view = document.getElementById('view');
   const SOON = window.SOON || (window.SOON = ['studio', 'market', 'coin']);
@@ -56,33 +56,6 @@
     raf = requestAnimationFrame(draw);
   }
 
-  // ---------- video feed (the app's own clips; uploads arrive with the server) ----------
-  const CLIPS = [['welcome', 'Welcome to Real Airdrop Intelligence'], ['points', 'How points work'], ['games', 'Play together'], ['trading', 'Practice trading']];
-  const liked = () => { try { return JSON.parse(localStorage.getItem('airdrop-likes')) || []; } catch { return []; } };
-  let seen = null;
-  if (store.book && store.mode === 'preview') VIEWS.discover = () => `<div class="feed">${CLIPS.map(([id, title]) => `<article class="reel" data-clip="${id}"><video src="clips/${id}.mp4" poster="clips/${id}.jpg" playsinline muted loop preload="metadata" aria-label="${title}"></video>
-      <div class="reel-side"><button type="button" data-like="${id}" class="${liked().includes(id) ? 'on' : ''}" aria-label="Like"><span>♥</span><small>Like</small></button><button type="button" data-share="${id}" aria-label="Share"><span>↗</span><small>Share</small></button></div>
-      <div class="reel-info"><b>${title}</b><small data-reward="${id}">${got('Watched video: ' + id, true) ? '✓ Reward collected today' : 'Watch to the end: +5 points'}</small><i></i></div></article>`).join('')}</div>`;
-  function watch() {
-    seen?.disconnect(); seen = null;
-    const vids = view.querySelectorAll('.reel video'); if (!vids.length) return;
-    seen = new IntersectionObserver((list) => { for (const e of list) { if (e.intersectionRatio > 0.6) e.target.play().catch(() => {}); else e.target.pause(); } }, { threshold: [0, 0.6, 1] });
-    vids.forEach((v) => {
-      seen.observe(v); const id = v.closest('.reel').dataset.clip; let watched = 0, prev = 0;
-      v.addEventListener('timeupdate', () => {
-        const step = v.currentTime - prev; prev = v.currentTime; if (step > 0 && step < 1) watched += step; // skipping ahead does not count
-        v.closest('.reel').querySelector('.reel-info i').style.width = (v.currentTime / v.duration) * 100 + '%';
-        if (watched > v.duration * 0.9 && !got('Watched video: ' + id, true)) { store.book(5, 'Watched video: ' + id); v.closest('.reel').querySelector('[data-reward]').textContent = '✓ Reward collected today'; X.toast('+5 points'); }
-      });
-    });
-  }
-  view.addEventListener('click', (e) => {
-    const like = e.target.closest('[data-like]'), share = e.target.closest('[data-share]'), video = e.target.closest('.reel video');
-    if (like) { const id = like.dataset.like, all = liked(), i = all.indexOf(id); if (i < 0) all.push(id); else all.splice(i, 1); localStorage.setItem('airdrop-likes', JSON.stringify(all)); like.classList.toggle('on', i < 0); if (i < 0 && !got('Liked video: ' + id)) { store.book(2, 'Liked video: ' + id); X.toast('+2 points'); } }
-    else if (share) { const url = 'https://meerjohn.github.io/real-airdrop-intelligenc/#discover'; if (navigator.share) navigator.share({ title: 'Real Airdrop Intelligence', url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => X.toast('Link copied.')); }
-    else if (video) { video.muted = !video.muted; video.play().catch(() => {}); }
-  });
-
   // ---------- after every page change ----------
   new MutationObserver(() => {
     const route = document.body.dataset.route, hub = HUBS.find((h) => h.some(([r]) => r === route));
@@ -92,6 +65,6 @@
       if (note) note.after(bar); else view.prepend(bar);
     }
     view.querySelectorAll('a[href^="#"]').forEach((a) => a.classList.toggle('is-soon', SOON.includes(a.getAttribute('href').slice(1))));
-    effects(); watch();
+    effects();
   }).observe(view, { childList: true });
 });
