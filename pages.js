@@ -53,7 +53,7 @@
 
   // ---------- Wallet ----------
   VIEWS.wallet = () => {
-    const S = X.S, w = S.user?.wallet, preview = X.store.mode === 'preview';
+    const S = X.S, w = S.user?.wallet, preview = X.store.mode === 'preview' && !X.store.live;
     const state = w ? (preview ? 'Test wallet' : 'Verified') : 'Not connected';
     const records = [...S.payments.map((x) => [E.slotId(x.slot) + ' fee · ' + X.gram(x.nano), x.status + (x.txHash ? '<br><span class="small">' + esc(x.txHash) + '</span>' : '')]), ...S.rewards.map((r) => [r.asset, r.status + ' ' + esc(r.txHash || '')])];
     return `<div class="walletpg"><div class="head"><h1>Wallet</h1><span class="pill ${w ? 'ok' : 'off'}">${state}</span></div>

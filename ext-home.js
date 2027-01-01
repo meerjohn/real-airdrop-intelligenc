@@ -27,7 +27,7 @@
       + `<div style="margin-top:30px">${card('<h2>Your seat starts here</h2><p class="mut">Verify your wallet, complete your first mission and take your place.</p><a class="btn pri" href="#community">Join the community</a>', 'join rv')}</div>`;
   };
   VIEWS.verify = () => {
-    const S = X.S, w = S.user?.wallet, v = S.user?.verified, preview = X.store.mode === 'preview';
+    const S = X.S, w = S.user?.wallet, v = S.user?.verified, preview = X.store.mode === 'preview' && !X.store.live;
     const badge = (ok, t) => `<span class="pill ${ok ? 'ok' : 'wait'}">${t}</span>`;
     return `<header class="mast m-verify"><div class="mast-copy"><span class="eb">ACCESS</span><h1>Verify Yourself</h1><p>Two checks protect fair access: your wallet, then a live person. You stay in control at each step.</p>${v ? badge(true, v === 'test' ? 'TEST STATUS' : 'VERIFIED') : badge(false, 'Not verified')}</div><div class="mast-art">${window.Illus.shield('A shield protecting a lock')}</div></header><div class="cols vsteps" style="margin-top:0"><div class="stack">
       ${card(`<div class="row between"><h2>1 · Connect Tonkeeper</h2>${badge(!!w, w ? 'Connected' : 'Pending')}</div><p class="mut small">A free signed message proves the wallet is yours. Nothing is transferred.</p>${w ? '' : act('connect', '', preview ? 'Connect a test wallet' : 'Connect Tonkeeper', 'pri cta')}`)}

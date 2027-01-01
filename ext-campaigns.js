@@ -95,7 +95,7 @@
 
   // ---------- account data ----------
   const account = VIEWS.account;
-  VIEWS.account = () => account() + (server() && X.S.account ? card(`<h2>Your data</h2><p class="mut small">Download a copy of what is stored about you, or delete the account. Deleting erases your personal details and content. Seat, payment, point and reward records are kept under an anonymous ID. Anything already on a blockchain cannot be removed.</p>
+  VIEWS.account = () => account() + ((server() || X.store.live) && X.S.account ? card(`<h2>Your data</h2><p class="mut small">Download a copy of what is stored about you, or delete the account. Deleting erases your personal details and content. Seat, payment, point and reward records are kept under an anonymous ID. Anything already on a blockchain cannot be removed.</p>
     <div class="row">${act('exportData', '', 'Download my data')}<a class="btn" href="#privacy">Privacy</a></div><label for="del-pass">Password, to delete the account</label><input id="del-pass" type="password" autocomplete="current-password">${act('deleteAccount', '', 'Delete my account')}`)
     : '<p class="small mut">By creating an account you accept the <a href="#terms">terms</a> and <a href="#privacy">privacy notice</a>.</p>');
   A.exportData = async () => {

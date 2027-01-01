@@ -1,7 +1,7 @@
 // Email accounts: register, sign in, confirm, reset, plus notifications. Server mode only.
 (window.EXT = window.EXT || []).push((X) => {
   const { VIEWS, A, card, head, kv, act, esc, tabs, when } = X;
-  const server = () => X.store.mode === 'server';
+  const server = () => X.store.mode === 'server' || !!X.store.live;
   const $ = (s) => document.querySelector(s);
   const val = (id) => $('#' + id)?.value || '';
   const field = (id, label, type, auto, extra = '') => `<label for="${id}">${label}</label><input id="${id}" type="${type}" autocomplete="${auto}" ${extra}>`;

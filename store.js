@@ -119,17 +119,21 @@ function localStore() {
     },
   };
 }
-function serverStore(config) {
+function serverStore(config, base = '') {
   let ton = null;
-  // The session is an HttpOnly cookie, so no token is ever readable by scripts.
+  // A server on another address (the app, the web preview) is reached with a sign-in token.
+  const auth = () => (base && ls.get('airdrop-token') ? { authorization: 'Bearer ' + ls.get('airdrop-token') } : {});
+  // On the server's own address the session is an HttpOnly cookie that scripts cannot read.
   const call = async (path, body, method) => {
-    const r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) });
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'The server is not reachable. Try again.'), { code: j.code }); return j;
+    const r = await fetch(base + path, { method: method || (body ? 'POST' : 'GET'), headers: { ...auth(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'The server is not reachable. Try again.'), { code: j.code });
+    if (base && j.token) ls.set('airdrop-token', j.token);
+    return j;
   };
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('The wallet library could not be loaded.')); document.head.appendChild(s); });
   async function wallet() {
     if (!config.tonConnect) throw new Error('Wallet connection needs the application domain to be configured.');
-    if (!ton) { await script('https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js'); ton = new window.TON_CONNECT_UI.TonConnectUI({ manifestUrl: location.origin + '/tonconnect-manifest.json' }); await ton.connectionRestored; }
+    if (!ton) { await script('https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js'); ton = new window.TON_CONNECT_UI.TonConnectUI({ manifestUrl: (base || location.origin) + '/tonconnect-manifest.json' }); await ton.connectionRestored; }
     return ton;
   }
   let signed = false;
@@ -137,7 +141,7 @@ function serverStore(config) {
     mode: 'server', testing: false, config, call,
     // Raw file upload (picture or video).
     async upload(path, file, headers = {}) {
-      const r = await fetch(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream', ...headers }, body: file });
+      const r = await fetch(base + path, { method: 'POST', headers: { ...auth(), 'content-type': file.type || 'application/octet-stream', ...headers }, body: file });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Upload failed.'); return j;
     },
     // Asks the member to approve a prepared transaction in their own wallet. Nothing is sent without that approval.
@@ -163,7 +167,7 @@ function serverStore(config) {
       });
     },
     async disconnect() { await call('/api/wallet/unlink', {}); if (ton?.connected) await ton.disconnect(); },
-    async logout() { await call('/api/auth/logout', {}); if (ton?.connected) await ton.disconnect(); },
+    async logout() { await call('/api/auth/logout', {}); ls.set('airdrop-token', null); if (ton?.connected) await ton.disconnect(); },
     // Quote, approve in the wallet, then wait for the server to find the transfer on chain.
     async join(slot, progress) {
       const t = await wallet(); if (!t.connected) throw new Error('Reconnect your wallet, then try again.');
@@ -190,9 +194,39 @@ function serverStore(config) {
     async submit(task, proof) { const r = await call('/api/task', { task, proof }); return r.status === 'done' ? 'Verified. Points added.' : 'Submitted. Points are added only after review.'; },
   };
 }
+// Server on another address: games, tasks and points stay on the device as before, while the
+// account, wallet, slots and joining fee come from the live server.
+function joined(local, live) {
+  const state = local.state;
+  // The server's answer is kept for a short while, so moving between pages does not wait for the network.
+  let last = null, at = 0;
+  const changed = (fn) => async (...args) => { try { return await fn.apply(store, args); } finally { at = 0; } };
+  const store = {
+    ...local, live, config: live.config, send: live.send,
+    call: (path, body, method) => (body || method ? changed(live.call)(path, body, method) : live.call(path)),
+    connect: changed(live.connect), disconnect: changed(live.disconnect), logout: changed(live.logout), join: changed(live.join), check: changed(live.check),
+    async state() {
+      const s = await state.call(this);
+      if (Date.now() - at > 20000) {
+        try {
+          last = await Promise.race([live.state(), new Promise((_, no) => setTimeout(no, 8000))]);
+          at = Date.now(); this.offline = false;
+        } catch { last = null; this.offline = true; }
+      }
+      if (last) { for (const k of ['account', 'user', 'visible', 'history', 'entries', 'payments', 'rewards', 'payment']) s[k] = last[k]; s.signed = last.signed; }
+      else { s.account = null; s.user = { wallet: null, verified: false }; s.entries = []; s.payments = []; s.payment = { ...s.payment, enabled: false }; }
+      return s;
+    },
+  };
+  return store;
+}
 window.makeStore = async () => {
   if (incoming && F.CODE.test(incoming)) ls.set('airdrop-ref', incoming);
   try { const r = await fetch('/api/config'); if (r.ok && r.headers.get('content-type')?.includes('json')) { const c = await r.json(); if (c.server) return serverStore(c); } } catch { /* static hosting */ }
+  if (window.API_BASE) {
+    const base = window.API_BASE.replace(/\/$/, '');
+    return joined(localStore(), serverStore({ server: true, tonConnect: true, payment: { network: 'testnet' } }, base));
+  }
   return localStore();
 };
 window.ls = ls;
