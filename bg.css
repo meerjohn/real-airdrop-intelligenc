@@ -1,31 +1,53 @@
-/* Board games: lobby cards and the full-screen game room. */
-.bg-lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 26px}@media(min-width:900px){.bg-lobby{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bg-lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 26px}
+@media(min-width:900px){.bg-lobby{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .bg-card{position:relative;overflow:hidden;text-align:left;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);border-radius:22px;padding:0;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 30%,#0b1030),#080b22 72%);color:#fff;cursor:pointer;box-shadow:0 14px 34px color-mix(in srgb,var(--c) 22%,transparent);transition:transform .2s;font:inherit}
-.bg-card:active{transform:scale(.96)}.bg-card canvas{display:block;width:100%;aspect-ratio:4/3}.bg-card div{padding:8px 12px 12px}.bg-card b{display:block;font:700 16px 'Sora',sans-serif}.bg-card span{display:block;font-size:11.5px;color:var(--mut)}
+.bg-card:active{transform:scale(.96)}
+.bg-card canvas{display:block;width:100%;aspect-ratio:4/3}
+.bg-card div{padding:8px 12px 12px}
+.bg-card b{display:block;font:700 16px 'Sora',sans-serif}
+.bg-card span{display:block;font-size:11.5px;color:var(--mut)}
 .bg-card em{display:block;margin-top:8px;padding:8px;border-radius:11px;text-align:center;font:700 12px 'Sora',sans-serif;font-style:normal;background:linear-gradient(100deg,var(--c),#6a4dff);text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.bg-card::after{content:"";position:absolute;top:-40%;bottom:-40%;width:28%;left:-60%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);animation:bgshine 5s ease-in-out infinite}@keyframes bgshine{60%,100%{left:140%}}
+.bg-card::after{content:"";position:absolute;top:-40%;bottom:-40%;width:28%;left:-60%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);}
+
 #bg-room{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));background:radial-gradient(700px 500px at 50% 0,color-mix(in srgb,var(--c) 34%,#0a0f30),#040616 75%);overscroll-behavior:contain}
-.bg-bar{width:min(560px,100%);display:flex;align-items:center;gap:8px;margin-bottom:8px}.bg-bar h2{flex:1;margin:0;font-size:19px;text-align:center}.bg-bar .btn{min-width:44px;min-height:40px;padding:0 10px}
-.bg-players{width:min(560px,100%);display:flex;gap:6px;margin-bottom:8px}.bg-p{flex:1;min-width:0;border-radius:14px;padding:6px 8px;border:1px solid rgba(160,180,255,.22);background:rgba(10,16,48,.75);text-align:center;font-size:11px;color:var(--mut)}
-.bg-p b{display:block;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bg-p i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--k)}
+.bg-bar{width:min(560px,100%);display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bg-bar h2{flex:1;margin:0;font-size:19px;text-align:center}
+.bg-bar .btn{min-width:44px;min-height:40px;padding:0 10px}
+.bg-players{width:min(560px,100%);display:flex;gap:6px;margin-bottom:8px}
+.bg-p{flex:1;min-width:0;border-radius:14px;padding:6px 8px;border:1px solid rgba(160,180,255,.22);background:rgba(10,16,48,.75);text-align:center;font-size:11px;color:var(--mut)}
+.bg-p b{display:block;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-p i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--k)}
 .bg-p.on{border-color:var(--k);box-shadow:0 0 18px color-mix(in srgb,var(--k) 60%,transparent);transform:translateY(-2px)}
 .bg-say{min-height:22px;margin:6px 0;text-align:center;font:700 13px 'Sora',sans-serif;color:#ffd98a}
 #bg-room canvas.bg-board{display:block;border-radius:16px;touch-action:none;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08),0 0 40px color-mix(in srgb,var(--c) 40%,transparent)}
-.bg-menu{width:min(420px,100%);margin:auto;text-align:center}.bg-menu canvas{width:100%;border-radius:22px;margin-bottom:14px}.bg-menu .btn{width:100%;min-height:52px;margin-bottom:10px;font-size:14px}
+.bg-menu{width:min(420px,100%);margin:auto;text-align:center}
+.bg-menu canvas{width:100%;border-radius:22px;margin-bottom:14px}
+.bg-menu .btn{width:100%;min-height:52px;margin-bottom:10px;font-size:14px}
 .bg-menu p{color:var(--mut);font-size:12.5px}
-.bg-over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:rgba(3,6,28,.78);text-align:center;padding:20px;z-index:3}.bg-over .cup{font-size:70px;animation:bgpop .6s cubic-bezier(.2,1.6,.4,1)}.bg-over h2{margin:0;font-size:26px}.bg-over .btn{min-width:200px;min-height:48px}
+.bg-over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:rgba(3,6,28,.78);text-align:center;padding:20px;z-index:3}
+.bg-over .cup{font-size:70px;animation:bgpop .6s cubic-bezier(.2,1.6,.4,1)}
+.bg-over h2{margin:0;font-size:26px}
+.bg-over .btn{min-width:200px;min-height:48px}
 @keyframes bgpop{from{transform:scale(0)}}
 .bg-fx{position:fixed;inset:0;pointer-events:none;z-index:4}
 .bg-row{display:flex;gap:8px;margin-top:8px;justify-content:center}
 @media(prefers-reduced-motion:reduce){.bg-card::after{animation:none}}
-
-/* online lobby and pool */
 .bg-menu input{width:min(320px,100%);padding:11px 14px;border-radius:12px;border:1px solid rgba(143,227,255,.35);background:#0b1140;color:#fff;font:600 15px 'Manrope',sans-serif;text-align:center}
-.bg-bank{display:grid;gap:4px;justify-items:center}.bg-bank b{font:700 28px 'Sora',sans-serif;color:#ffd66b}.bg-bank span,.bg-coins{font-size:12px;opacity:.8}
-.bg-stakes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(420px,100%)}.bg-stakes .btn{flex-direction:column;padding:8px 2px;min-width:0;font-size:13px;line-height:1.3}.bg-stakes .btn small{font-size:10px;color:#ffd66b}.bg-stakes .btn.on{border-color:#ffd66b;box-shadow:0 0 14px rgba(255,214,107,.55);background:rgba(255,190,40,.18)}
-.bg-join{display:flex;gap:8px;width:min(320px,100%)}.bg-join input{flex:1;min-width:0}
+.bg-bank{display:grid;gap:4px;justify-items:center}
+.bg-bank b{font:700 28px 'Sora',sans-serif;color:#ffd66b}
+.bg-bank span,.bg-coins{font-size:12px;opacity:.8}
+.bg-stakes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(420px,100%)}
+.bg-stakes .btn{flex-direction:column;padding:8px 2px;min-width:0;font-size:13px;line-height:1.3}
+.bg-stakes .btn small{font-size:10px;color:#ffd66b}
+.bg-stakes .btn.on{border-color:#ffd66b;box-shadow:0 0 14px rgba(255,214,107,.55);background:rgba(255,190,40,.18)}
+.bg-join{display:flex;gap:8px;width:min(320px,100%)}
+.bg-join input{flex:1;min-width:0}
 .bg-code{font:700 44px 'Sora',sans-serif;letter-spacing:.2em;color:#ffd66b;text-shadow:0 0 18px rgba(255,214,107,.6)}
 .bg-spin{width:74px;height:74px;border-radius:50%;border:5px solid rgba(143,227,255,.18);border-top-color:#38e1ff;animation:spin 1s linear infinite;margin:20px auto 0}
 .bg-note{color:#ffd66b;min-height:1em;margin:0}
-.tray{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;font-size:11px}.tray .pb{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 9px sans-serif;font-style:normal;color:#fff;background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),linear-gradient(var(--s,var(--b)) 22%,var(--b) 22% 78%,var(--s,var(--b)) 78%);text-shadow:0 0 3px #000}
-.bg-menu .bg-stakes .btn{margin:0;width:auto}.bg-menu .bg-join .btn{width:auto;margin:0;min-height:44px}.bg-menu .bg-join{margin-bottom:10px}.bg-menu input{margin-bottom:10px}
+.tray{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;font-size:11px}
+.tray .pb{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 9px sans-serif;font-style:normal;color:#fff;background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),linear-gradient(var(--s,var(--b)) 22%,var(--b) 22% 78%,var(--s,var(--b)) 78%);text-shadow:0 0 3px #000}
+.bg-menu .bg-stakes .btn{margin:0;width:auto}
+.bg-menu .bg-join .btn{width:auto;margin:0;min-height:44px}
+.bg-menu .bg-join{margin-bottom:10px}
+.bg-menu input{margin-bottom:10px}

@@ -31,7 +31,7 @@
   if (standalone) new MutationObserver(tidy).observe(document.getElementById('side'), { childList: true, subtree: true });
   let shown = false;
   new MutationObserver(() => {
-    if (!shown && view.querySelector('h1')) { shown = true; setTimeout(() => { splash?.classList.add('done'); intro(); }, navigator.webdriver ? 0 : 900); }
+    if (!shown && view.firstElementChild) { shown = true; setTimeout(() => { splash?.classList.add('done'); intro(); }, navigator.webdriver ? 0 : 900); }
     banner(); tidy();
     if (standalone && location.hash === '#install') location.hash = '#home';
   }).observe(view, { childList: true });

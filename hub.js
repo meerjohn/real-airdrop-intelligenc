@@ -1,5 +1,4 @@
-// Pages that belong together behave as one, unfinished areas say so, the home hero is livelier,
-// there is a daily streak.
+// Pages that belong together behave as one, unfinished areas say so, there is a daily streak.
 (window.EXT = window.EXT || []).push((X) => {
   const { VIEWS, A, store } = X, view = document.getElementById('view');
   const SOON = window.SOON || (window.SOON = ['studio', 'market', 'coin']);
@@ -29,33 +28,6 @@
     return page.slice(0, at) + quick() + (store.book ? daily() : '') + page.slice(at);
   };
 
-  // ---------- hero effects: tilted orbit rings, energy under the robot, parachute drops ----------
-  let raf = 0;
-  function effects() {
-    cancelAnimationFrame(raf);
-    const box = view.querySelector('.hero2 .botwrap'); if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const cv = document.createElement('canvas'); cv.className = 'herofx'; box.prepend(cv);
-    const g = cv.getContext('2d'), drops = [0, 1, 2, 3].map((i) => ({ x: [0.08, 0.92, 0.1, 0.9][i], y: i / 4, s: 0.85 + (i % 2) * 0.25, k: i }));
-    let last = 0;
-    const draw = (now) => {
-      if (!cv.isConnected) return;
-      raf = requestAnimationFrame(draw);
-      if (now - last < 40 || document.hidden) return; last = now;
-      const w = box.clientWidth, h = box.clientHeight, d = Math.min(2, devicePixelRatio || 1), t = now / 1000;
-      if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
-      const cx = w / 2;
-      for (let i = 0; i < 3; i++) { const k = (t * 0.45 + i / 3) % 1; g.strokeStyle = `rgba(80,200,255,${0.75 * (1 - k)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, h - 14, w * (0.14 + 0.34 * k), 10 + 14 * k, 0, 0, 7); g.stroke(); }
-      for (const [tilt, rx, col, speed] of [[-0.35, 0.47, '80,225,255', 1.1], [0.35, 0.44, '190,130,255', -0.8]]) {
-        g.strokeStyle = `rgba(${col},.35)`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(cx, h * 0.47, w * rx, h * 0.14, tilt, 0, 7); g.stroke();
-        for (let i = 0; i < 14; i++) { const a = t * speed - i * 0.07, x = Math.cos(a) * w * rx, y = Math.sin(a) * h * 0.14; g.fillStyle = `rgba(${col},${1 - i / 14})`; g.beginPath(); g.arc(cx + x * Math.cos(tilt) - y * Math.sin(tilt), h * 0.47 + x * Math.sin(tilt) + y * Math.cos(tilt), 3.4 * (1 - i / 16), 0, 7); g.fill(); }
-      }
-      g.globalCompositeOperation = 'source-over';
-      for (const p of drops) window.airdrop?.(g, p.x * w + Math.sin(t * 1.3 + p.k * 2) * 7, h * 1.05 - ((p.y + t * 0.055 * p.s) % 1) * (h * 1.15), 11 * p.s, p.k, 0.85);
-    };
-    raf = requestAnimationFrame(draw);
-  }
-
   // ---------- after every page change ----------
   new MutationObserver(() => {
     const route = document.body.dataset.route, hub = HUBS.find((h) => h.some(([r]) => r === route));
@@ -65,6 +37,6 @@
       if (note) note.after(bar); else view.prepend(bar);
     }
     view.querySelectorAll('a[href^="#"]').forEach((a) => a.classList.toggle('is-soon', SOON.includes(a.getAttribute('href').slice(1))));
-    effects();
+    
   }).observe(view, { childList: true });
 });
