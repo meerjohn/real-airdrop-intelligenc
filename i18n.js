@@ -1,6 +1,10 @@
 // The person picks a language on first open; the interface is then shown in it. Numbers stay as they are ('#').
 (() => {
   const LANGS = [['en', 'English'], ['ur', 'اردو'], ['hi', 'हिन्दी'], ['ar', 'العربية'], ['ru', 'Русский'], ['es', 'Español']];
+  // The rest come from Google's translator built into the Android app (ML Kit).
+  const MORE = 'af:Afrikaans|sq:Shqip|be:Беларуская|bn:বাংলা|bg:Български|ca:Català|zh:中文|hr:Hrvatski|cs:Čeština|da:Dansk|nl:Nederlands|eo:Esperanto|et:Eesti|fi:Suomi|fr:Français|gl:Galego|ka:ქართული|de:Deutsch|el:Ελληνικά|gu:ગુજરાતી|ht:Kreyòl Ayisyen|he:עברית|hu:Magyar|is:Íslenska|id:Bahasa Indonesia|ga:Gaeilge|it:Italiano|ja:日本語|kn:ಕನ್ನಡ|ko:한국어|lv:Latviešu|lt:Lietuvių|mk:Македонски|ms:Bahasa Melayu|mt:Malti|mr:मराठी|no:Norsk|fa:فارسی|pl:Polski|pt:Português|ro:Română|sk:Slovenčina|sl:Slovenščina|sw:Kiswahili|sv:Svenska|tl:Tagalog|ta:தமிழ்|te:తెలుగు|th:ไทย|tr:Türkçe|uk:Українська|vi:Tiếng Việt|cy:Cymraeg'.split('|').map((x) => x.split(':'));
+  const engine = () => (window.Capacitor?.isNativePlatform?.() || window.TEST_ENGINE ? window.Capacitor?.Plugins?.Translation : null);
+  const RTL = ['ur', 'ar', 'fa', 'he'];
   // English|Urdu|Hindi|Arabic|Russian|Spanish
   const TABLE = `
 My account|میرا اکاؤنٹ|मेरा खाता|حسابي|Мой аккаунт|Mi cuenta
@@ -173,11 +177,14 @@ Invite a friend|دوست کو دعوت دیں|दोस्त को बुल�
   const read = () => { try { return localStorage.getItem('airdrop-lang'); } catch { return null; } };
   const choose = (code) => { try { localStorage.setItem('airdrop-lang', code); } catch { /* private mode */ } location.reload(); };
   const saved = read(), col = LANGS.findIndex(([c]) => c === saved);
+  const ALL = [...LANGS, ...MORE], current = ALL.find(([c]) => c === saved) || ALL[0];
 
   function picker() {
     if (document.querySelector('.langpick')) return;
-    const box = document.createElement('div'); box.className = 'langpick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Language');
-    box.innerHTML = `<div><img src="img/emblem.png" alt=""><h2>Choose your language</h2>${LANGS.map(([c, n]) => `<button type="button" class="btn ${c === saved ? 'pri' : ''}" data-lang="${c}">${n}</button>`).join('')}</div>`;
+    const box = document.createElement('div'); box.className = 'langpick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Language'); box.setAttribute('translate', 'no');
+    const list = engine() ? ALL : LANGS;
+    box.innerHTML = `<div><img src="img/emblem.png" alt=""><h2>Choose your language</h2><input type="search" placeholder="Search · تلاش · खोज" aria-label="Search language">${list.map(([c, n]) => `<button type="button" class="btn ${c === saved ? 'pri' : ''}" data-lang="${c}" data-name="${n.toLowerCase()} ${c}">${n}</button>`).join('')}<small>${engine() ? 'Translations by Google. A new language downloads about 30 MB once, over Wi-Fi.' : 'More languages are available in the Android app.'}</small></div>`;
+    box.addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('[data-lang]').forEach((b) => (b.hidden = !b.dataset.name.includes(q))); });
     box.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) choose(b.dataset.lang); });
     document.body.append(box);
   }
@@ -187,23 +194,53 @@ Invite a friend|دوست کو دعوت دیں|दोस्त को बुल�
   const side = document.getElementById('side');
   new MutationObserver(() => {
     if (side.querySelector('.langbtn') || !side.querySelector('nav')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn langbtn'; b.innerHTML = `<span>🌐</span> <span>Language</span> <b>${LANGS[Math.max(0, col)][1]}</b>`;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn langbtn'; b.innerHTML = `<span>🌐</span> <span>Language</span> <b translate="no">${current[1]}</b>`;
     b.onclick = picker; side.querySelector('nav').before(b);
   }).observe(side, { childList: true });
 
-  if (col > 0) {
-    const map = new Map();
-    for (const line of TABLE.trim().split('\n')) { const p = line.split('|'); map.set(p[0], p[col]); }
-    const put = (text) => {
-      const key = text.replace(/\s+/g, ' ').trim(); if (!key) return null;
-      const nums = []; const out = map.get(key.replace(/\d[\d,.]*/g, (n) => { nums.push(n); return '#'; })) ?? map.get(key);
-      if (out === undefined) return null;
-      let i = 0; return text.match(/^\s*/)[0] + out.replace(/#/g, (m) => nums[i++] ?? m) + text.match(/\s*$/)[0];
+  if (saved && saved !== 'en') start(saved);
+  else if (!saved && (!navigator.webdriver || window.SHOW_LANG)) picker();
+
+  function start(lang) {
+    const map = new Map(), tr = engine();
+    if (col > 0) for (const line of TABLE.trim().split('\n')) { const p = line.split('|'); map.set(p[0], p[col]); }
+    if (!map.size && !tr) return;
+    const skip = '[translate=no], script, style, textarea';
+    let cache = {}; try { cache = JSON.parse(localStorage.getItem('airdrop-tr-' + lang)) || {}; } catch { /* rebuilt */ }
+    const waiting = new Map(); let busy = false, saving = 0;
+    const note = (text) => { let n = document.getElementById('trnote'); if (!text) return n?.remove(); if (!n) { n = document.createElement('div'); n.id = 'trnote'; n.setAttribute('translate', 'no'); n.setAttribute('role', 'status'); document.body.append(n); } n.textContent = text; };
+    const store = () => { clearTimeout(saving); saving = setTimeout(() => { const keys = Object.keys(cache); for (const k of keys.slice(0, Math.max(0, keys.length - 1500))) delete cache[k]; try { localStorage.setItem('airdrop-tr-' + lang, JSON.stringify(cache)); } catch { /* full */ } }, 500); };
+    const wrap = (data, out) => data.match(/^\s*/)[0] + out + data.match(/\s*$/)[0];
+    const mine = new WeakMap();
+    const apply = (n, out) => { n.data = wrap(n.data, out); mine.set(n, n.data); };
+    // Anything the hand-written table does not cover goes to the on-device translator, one piece at a time.
+    async function work() {
+      if (busy) return; busy = true;
+      if (!cache.__ready) {
+        note('Downloading language (about 30 MB, Wi-Fi needed)…');
+        try { await tr.downloadModel({ language: 'en' }); await tr.downloadModel({ language: lang }); cache.__ready = 1; store(); note(''); }
+        catch { note('Language download failed. Connect to Wi-Fi and reopen the app.'); busy = false; return; }
+      }
+      while (waiting.size) {
+        const [key, nodes] = waiting.entries().next().value; waiting.delete(key);
+        try { cache[key] = (await tr.translate({ text: key, sourceLanguage: 'en', targetLanguage: lang })).text; store(); } catch { continue; }
+        for (const n of nodes) if (n.isConnected && n.data.replace(/\s+/g, ' ').trim() === key) apply(n, cache[key]);
+      }
+      busy = false;
+    }
+    const one = (n) => {
+      if (mine.get(n) === n.data || n.parentElement?.closest(skip)) return;
+      const key = n.data.replace(/\s+/g, ' ').trim(); if (!key) return;
+      const nums = []; const hit = map.get(key.replace(/\d[\d,.]*/g, (x) => { nums.push(x); return '#'; })) ?? map.get(key);
+      if (hit !== undefined) { let i = 0; return apply(n, hit.replace(/#/g, (m) => nums[i++] ?? m)); }
+      if (!tr || !/[A-Za-z]{3}/.test(key) || /^[A-Z]{2,6}(\/[A-Z]{3,4})?$/.test(key)) return; // symbols such as BTC stay
+      if (cache[key]) return apply(n, cache[key]);
+      if (!waiting.has(key)) waiting.set(key, new Set()); waiting.get(key).add(n); work();
     };
-    const node = (n) => { if (n.nodeType === 3) { if (n.parentElement?.closest('script,style')) return; const t = put(n.data); if (t !== null && t !== n.data) n.data = t; return; } if (n.nodeType === 1) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) node(t); } };
-    document.documentElement.lang = saved;
-    if (saved === 'ur' || saved === 'ar') document.documentElement.classList.add('rtl');
+    const node = (n) => { if (n.nodeType === 3) return one(n); if (n.nodeType === 1) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) one(t); } };
+    document.documentElement.lang = lang;
+    if (RTL.includes(lang)) document.documentElement.classList.add('rtl');
     new MutationObserver((list) => { for (const m of list) { if (m.type === 'characterData') node(m.target); else m.addedNodes.forEach(node); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
     node(document.body);
-  } else if (!saved && (!navigator.webdriver || window.SHOW_LANG)) picker();
+  }
 })();

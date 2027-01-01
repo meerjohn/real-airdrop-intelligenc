@@ -6,7 +6,16 @@
   const light = () => window.matchMedia('(pointer: coarse), (max-width: 900px)').matches || (navigator.deviceMemory || 8) <= 4;
   let scrolled = 0;
   addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true });
-  const coins = ['gram', 'not', 'dogs'].map((n) => { const i = new Image(); i.src = 'img/' + n + '.png'; return i; });
+  const coins = ['gram.png', 'not.png', 'dogs.png', 'coin-next.svg'].map((n) => { const i = new Image(); i.src = 'img/' + n; return i; });
+  // A parachute carrying one of the four coins; shared with the hero.
+  window.airdrop = (ctx, x, y, s, k, alpha) => {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = 1.2; ctx.strokeStyle = '#9feaff';
+    const q = ctx.createLinearGradient(x - s * 1.5, y - s * 1.5, x + s * 1.5, y); q.addColorStop(0, '#38e1ff'); q.addColorStop(1, '#8a5cff'); ctx.fillStyle = q;
+    ctx.beginPath(); ctx.arc(x, y, s * 1.5, Math.PI, 0); ctx.quadraticCurveTo(x + s, y - s * 0.35, x + s * 0.5, y); ctx.quadraticCurveTo(x, y - s * 0.35, x - s * 0.5, y); ctx.quadraticCurveTo(x - s, y - s * 0.35, x - s * 1.5, y); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - s * 1.5, y); ctx.lineTo(x, y + s * 1.8); ctx.lineTo(x + s * 1.5, y); ctx.moveTo(x - s * 0.5, y); ctx.lineTo(x, y + s * 1.8); ctx.lineTo(x + s * 0.5, y); ctx.stroke();
+    if (coins[k].complete && coins[k].naturalWidth) ctx.drawImage(coins[k], x - s, y + s * 1.6, s * 2, s * 2);
+    ctx.restore();
+  };
   let W, H, nodes, pulses, bits, drops, last = 0;
   const R = (a, b) => a + Math.random() * (b - a);
   function size() {
@@ -15,7 +24,7 @@
     const n = W < 700 ? 22 : 60;
     nodes = Array.from({ length: n }, () => ({ x: R(0, W), y: R(0, H), vx: R(-.12, .12), vy: R(-.12, .12), z: R(.4, 1) }));
     bits = Array.from({ length: W < 700 ? 26 : 55 }, () => ({ x: R(0, W), y: R(0, H), v: R(.15, .6), r: R(.6, 1.8) }));
-    drops = Array.from({ length: W < 700 ? 3 : 6 }, (_, i) => ({ x: R(0, W), y: R(-H, H), v: R(.18, .38), s: R(9, 15), k: i % 3, p: R(0, 6) }));
+    drops = Array.from({ length: W < 700 ? 8 : 12 }, (_, i) => ({ x: ((i + R(.1, .9)) / (W < 700 ? 8 : 12)) * W, y: R(0, H), v: R(.25, .55), s: R(9, 15), k: i % 4, p: R(0, 6) }));
     pulses = [];
   }
   function frame(t) {
@@ -41,12 +50,8 @@
     for (const n of P) { g.fillStyle = `rgba(150,200,255,${.35 + .4 * n.z})`; g.fillRect(n.x - 1.5, n.y - 1.5, 3 * n.z, 3 * n.z); }
     for (const b of bits) { if (!calm) b.y = (b.y - b.v * (light() ? 1.8 : 1) + H) % H; g.fillStyle = 'rgba(123,92,255,.55)'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
     for (const d of drops) {
-      if (!calm) { d.y += d.v * (light() ? 1.8 : 1); if (d.y > H + 50) { d.y = -60; d.x = R(0, W); } }
-      const x = d.x + Math.sin(t / 1400 + d.p) * 14, s = d.s;
-      g.globalAlpha = .5; g.strokeStyle = '#8fe3ff'; g.fillStyle = 'rgba(123,92,255,.55)';
-      g.beginPath(); g.arc(x, d.y, s * 1.4, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(x - s * 1.4, d.y); g.lineTo(x, d.y + s * 1.8); g.lineTo(x + s * 1.4, d.y); g.moveTo(x, d.y); g.lineTo(x, d.y + s * 1.8); g.stroke();
-      if (coins[d.k].complete) g.drawImage(coins[d.k], x - s * .8, d.y + s * 1.7, s * 1.6, s * 1.6); g.globalAlpha = 1;
+      if (!calm) { d.y -= d.v * (light() ? 1.8 : 1); if (d.y < -70) { d.y = H + 40; d.x = R(0, W); } }
+      window.airdrop(g, d.x + Math.sin(t / 1400 + d.p) * 14, d.y, d.s, d.k, .7);
     }
   }
   // Phone browsers fire resize whenever the address bar slides, so only a width change rebuilds the scene.

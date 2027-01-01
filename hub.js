@@ -35,7 +35,7 @@
     cancelAnimationFrame(raf);
     const box = view.querySelector('.hero2 .botwrap'); if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const cv = document.createElement('canvas'); cv.className = 'herofx'; box.prepend(cv);
-    const g = cv.getContext('2d'), drops = Array.from({ length: 7 }, (_, i) => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.7, c: ['#ffc857', '#38e1ff', '#ff7ac8', '#43f5a8'][i % 4] }));
+    const g = cv.getContext('2d'), drops = [0, 1, 2, 3].map((i) => ({ x: [0.08, 0.92, 0.1, 0.9][i], y: i / 4, s: 0.85 + (i % 2) * 0.25, k: i }));
     let last = 0;
     const draw = (now) => {
       if (!cv.isConnected) return;
@@ -50,10 +50,8 @@
         g.strokeStyle = `rgba(${col},.35)`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(cx, h * 0.47, w * rx, h * 0.14, tilt, 0, 7); g.stroke();
         for (let i = 0; i < 14; i++) { const a = t * speed - i * 0.07, x = Math.cos(a) * w * rx, y = Math.sin(a) * h * 0.14; g.fillStyle = `rgba(${col},${1 - i / 14})`; g.beginPath(); g.arc(cx + x * Math.cos(tilt) - y * Math.sin(tilt), h * 0.47 + x * Math.sin(tilt) + y * Math.cos(tilt), 3.4 * (1 - i / 16), 0, 7); g.fill(); }
       }
-      for (const p of drops) {
-        const y = ((p.y + t * 0.05 * p.s) % 1) * (h + 40) - 20, x = p.x * w + Math.sin(t + p.y * 9) * 12, s = 9 * p.s;
-        g.strokeStyle = g.fillStyle = p.c; g.beginPath(); g.arc(x, y, s, Math.PI, 0); g.fill(); g.lineWidth = 1; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x, y + s * 1.5); g.lineTo(x + s, y); g.stroke(); g.fillRect(x - s * 0.3, y + s * 1.35, s * 0.6, s * 0.6);
-      }
+      g.globalCompositeOperation = 'source-over';
+      for (const p of drops) window.airdrop?.(g, p.x * w + Math.sin(t * 1.3 + p.k * 2) * 7, h * 1.05 - ((p.y + t * 0.055 * p.s) % 1) * (h * 1.15), 11 * p.s, p.k, 0.85);
     };
     raf = requestAnimationFrame(draw);
   }
